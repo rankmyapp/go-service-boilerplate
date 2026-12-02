@@ -75,7 +75,7 @@ func (s *chartStrategy) Prepare(req export.Request) (*export.File, error) {
 	}, nil
 }
 
-func decodeChartPayload(raw interface{}) (*chartPayload, error) {
+func decodeChartPayload(raw any) (*chartPayload, error) {
 	var encoded []byte
 
 	switch v := raw.(type) {

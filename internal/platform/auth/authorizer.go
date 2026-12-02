@@ -143,9 +143,13 @@ func authorize(p *Principal, op *huma.Operation) string {
 	if p.AuthVersion != VersionV1 {
 		return ""
 	}
-	ids, _ := op.Metadata[metaLegacy].([]int)
+	ids, protected := op.Metadata[metaLegacy].([]int)
+	if !protected {
+		// Fail-closed: a route registered without Protect has no permission list to check.
+		return "insufficient_permissions"
+	}
 	if len(ids) == 0 {
-		return ""
+		return "" // only possible when v1 is not active (Protect rejects it otherwise)
 	}
 	for _, have := range p.LegacyPermissionIDs {
 		if slices.Contains(ids, have) {

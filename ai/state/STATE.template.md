@@ -2,7 +2,7 @@
 
 Estado vivo da tarefa atual para agentes de IA.
 
-Use este arquivo para continuidade entre sessões, retomada após compactação de contexto e handoff entre humano e agente. Este arquivo não substitui `CLAUDE.md`, `/ai/context/`, `/ai/rules/` ou `/ai/standards/`.
+Use este arquivo para continuidade entre sessões, retomada após compactação de contexto e handoff entre humano e agente. Este arquivo não substitui `AGENTS.md`, `/ai/context/`, `/ai/rules/` ou `/ai/standards/`.
 
 ## Regras de Uso
 
@@ -79,7 +79,7 @@ Liste apenas os documentos e arquivos realmente lidos para esta tarefa.
 |---|---|---|---|
 | `make test` | Antes de solicitar revisão | pendente | |
 | `make test-integration` | Se tocar repository, MongoDB ou fluxo com Docker | pendente | |
-| `make swagger` | Se alterar handlers, rotas ou contratos HTTP | pendente | |
+| `make lint` | Antes de solicitar revisão | pendente | |
 
 ## Evidências
 

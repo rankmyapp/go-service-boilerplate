@@ -1,92 +1,61 @@
 # Domínios e Entidades
 
-## Entidades de Domínio
+## Features de Exemplo
 
-### User (`models/user.go`)
+`internal/user/` e `internal/export/` são **exemplos** do padrão do template. O setup
+(`go run ./cmd/setup`) remove os que não forem mantidos (módulos `example-user` e
+`example-export`). Não trate essas features como domínio real do serviço.
 
-Entidade principal do boilerplate. Representa um usuário do sistema.
+### `internal/user/` — referência do padrão
 
-```go
-type User struct {
-    ID    string `json:"id" bson:"_id,omitempty"`
-    Name  string `json:"name" bson:"name"`
-    Email string `json:"email" bson:"email"`
-}
-```
+Mostra:
+- CRUD completo com os cinco arquivos de uma feature (`model.go`, `errors.go`, `service.go`,
+  `repository_mongo.go`, `handler.go`);
+- interface `Repository` declarada no service e mock gerado em `mocks_test.go`;
+- validação de entrada por tags Huma e erros de domínio com `apperr`;
+- paginação por cursor (`pagination.Request` / `pagination.Page`);
+- índice único criado por `EnsureIndexes` e erro de chave duplicada virando `409`;
+- permissões v1 por rota (`AUTH_V1_PERMISSIONS_USERS_*`) com o helper `protected`;
+- testes de handler com `humatest` e de repositório com testcontainers.
 
-**Operações disponíveis:**
-- `CreateUser` — cria usuário, retorna ID gerado
-- `GetUserByID` — busca por ID
-- `GetAllUsers` — lista todos
-- `UpdateUser` — atualiza por ID
-- `DeleteUser` — remove por ID
+### `internal/export/` — streaming e SSE
 
-### Export (`models/export.go`)
+Mostra:
+- Strategy Pattern: `Strategy.Prepare` valida antes do primeiro byte (erro vira `422`) e
+  `File.Write` escreve na resposta; estratégias em `internal/export/{csv,pdf,jpeg}`, ligadas em
+  `cmd/api/module_export.go`;
+- `huma.StreamResponse` para download (CSV é streaming real linha a linha; PDF/JPEG geram em
+  memória e copiam);
+- nome de arquivo seguro para `Content-Disposition`;
+- endpoint de demonstração SSE (`sse.Register`) com testes usando `testing/synctest`.
 
-Representa uma solicitação de exportação de dados. Suporta múltiplos formatos e fontes.
+## Domínio do Serviço
 
-**Formatos suportados:** `CSV`, `JPEG`, `PDF`  
-**Fontes suportadas:** `chart`, `table`
+> Preencha esta seção ao criar o serviço a partir do template. Mantenha curta e aponte para o
+> código em vez de copiar structs.
 
-**Combinações implementadas:**
-| Formato | Fonte | Estratégia |
+### Visão geral
+
+<!-- O que o serviço faz, para quem, e com quais outros serviços conversa. -->
+
+### Entidades
+
+| Entidade | Pasta | Descrição |
 |---|---|---|
-| CSV | chart | `pkg/export/csv/chart_strategy.go` |
-| CSV | table | `pkg/export/csv/table_strategy.go` |
-| JPEG | chart | `pkg/export/jpeg/chart_strategy.go` |
-| PDF | table | `pkg/export/pdf/table_strategy.go` |
+| <!-- Nome --> | <!-- `internal/<feature>/` --> | <!-- uma linha --> |
 
-## Autenticação e Permissões
+### Regras de negócio importantes
 
-### JWT Auth (`internal/middleware/jwt_auth.go`)
+1. <!-- regra -->
 
-Middleware opcional (controlado por `AUTH_ENABLED`). Valida Bearer token no header `Authorization`.
+### Integrações
 
-Configurações via env:
-- `AUTH_JWT_SECRET` — segredo HMAC (obrigatório quando habilitado)
-- `AUTH_JWT_ISSUER` — issuer esperado
-- `AUTH_JWT_AUDIENCE` — audience esperado
-- `AUTH_TOKEN_COOKIE_NAME` — aceita token via cookie também
+| Serviço/recurso | Tipo (HTTP, Mongo, Redis…) | Observação |
+|---|---|---|
+| <!-- --> | <!-- --> | <!-- --> |
 
-### Permissions Guard (`internal/middleware/permissions_guard.go`)
+### Permissões
 
-Middleware de autorização baseado em permissões numéricas. Cada rota define quais permission IDs são aceitos.
-
-```go
-users.POST("", middleware.RequirePermissions(perms.Create...), h.CreateUser)
-```
-
-Permissões são configuradas via env (`AUTH_PERMISSIONS_*`) e injetadas pelo `main.go`.
-
-## Contratos das Interfaces
-
-### UserRepository
-
-```go
-type UserRepository interface {
-    Create(ctx context.Context, user *models.User) (string, error)
-    GetByID(ctx context.Context, id string) (*models.User, error)
-    GetAll(ctx context.Context) ([]*models.User, error)
-    Update(ctx context.Context, user *models.User) error
-    Delete(ctx context.Context, id string) error
-}
-```
-
-### ExportRepository
-
-Interface de acesso a dados para exportações (definida em `internal/repository/export_repository.go`).
-
-### ExportStrategy
-
-```go
-type ExportStrategy interface {
-    Export(ctx context.Context, data interface{}) ([]byte, error)
-}
-```
-
-## Regras de Negócio Importantes
-
-1. **ID gerado pelo banco**: MongoDB gera o `_id`; o usecase retorna o ID para o caller
-2. **Permissões são opcionais**: quando `AUTH_ENABLED=false`, todas as rotas são públicas
-3. **Exportação sem storage**: o endpoint retorna o arquivo diretamente na resposta (sem persistência)
-4. **Estratégia obrigatória**: combinação formato+fonte sem estratégia registrada retorna erro 400
+| Rota | Auth (v1/v2) | Variável de permissão v1 / feature no Kong |
+|---|---|---|
+| <!-- --> | <!-- --> | <!-- --> |

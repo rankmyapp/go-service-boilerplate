@@ -18,12 +18,12 @@ func TestGenerate_Success(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatJPEG,
 		SourceType: export.SourceChart,
-		Payload: map[string]interface{}{
-			"categories": []interface{}{"2026-01-01", "2026-01-02", "2026-01-03"},
-			"series": []interface{}{
-				map[string]interface{}{
+		Payload: map[string]any{
+			"categories": []any{"2026-01-01", "2026-01-02", "2026-01-03"},
+			"series": []any{
+				map[string]any{
 					"name":   "downloads",
-					"values": []interface{}{120.0, 180.0, 260.0},
+					"values": []any{120.0, 180.0, 260.0},
 				},
 			},
 		},
@@ -52,15 +52,15 @@ func TestGenerate_CustomSizeAndFileName(t *testing.T) {
 		FileName:   "anomalies_chart",
 		Format:     export.FormatJPEG,
 		SourceType: export.SourceChart,
-		Payload: map[string]interface{}{
+		Payload: map[string]any{
 			"width":      900.0,
 			"height":     500.0,
 			"quality":    75.0,
-			"categories": []interface{}{"A", "B"},
-			"series": []interface{}{
-				map[string]interface{}{
+			"categories": []any{"A", "B"},
+			"series": []any{
+				map[string]any{
 					"name":   "downloads",
-					"values": []interface{}{100.0, 120.0},
+					"values": []any{100.0, 120.0},
 				},
 			},
 		},
@@ -82,12 +82,12 @@ func TestGenerate_InvalidPayload(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatJPEG,
 		SourceType: export.SourceChart,
-		Payload: map[string]interface{}{
-			"categories": []interface{}{"A", "B"},
-			"series": []interface{}{
-				map[string]interface{}{
+		Payload: map[string]any{
+			"categories": []any{"A", "B"},
+			"series": []any{
+				map[string]any{
 					"name":   "downloads",
-					"values": []interface{}{100.0},
+					"values": []any{100.0},
 				},
 			},
 		},
@@ -107,12 +107,12 @@ func TestGenerate_ContextCancelled(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatJPEG,
 		SourceType: export.SourceChart,
-		Payload: map[string]interface{}{
-			"categories": []interface{}{"A"},
-			"series": []interface{}{
-				map[string]interface{}{
+		Payload: map[string]any{
+			"categories": []any{"A"},
+			"series": []any{
+				map[string]any{
 					"name":   "downloads",
-					"values": []interface{}{1.0},
+					"values": []any{1.0},
 				},
 			},
 		},

@@ -20,28 +20,29 @@ Consulte `/ai/rules/security.md` e verifique:
 - [ ] Input validado antes de uso
 - [ ] Tokens e secrets não logados
 - [ ] Authorization headers não expostos em logs
-- [ ] JWT validado corretamente (exp, iss, aud)
+- [ ] Toda rota nova com `az.Protect` (ou `auth.Public` aprovado); erros via `apperr.ToHuma`
 - [ ] Queries MongoDB seguras (sem injeção)
 
 ### 3. Aderência à Arquitetura
 Consulte `/ai/context/architecture.md` e verifique:
 - [ ] Handler não contém lógica de negócio
-- [ ] Usecase não conhece Gin ou HTTP
-- [ ] Repository implementa a interface definida
-- [ ] Wiring correto no `main.go`
-- [ ] Dependências apontam para dentro (Clean Architecture)
+- [ ] Service não conhece Gin, Huma ou HTTP
+- [ ] Repositório implementa a interface declarada no service
+- [ ] Wiring correto em `cmd/api/` (`config.go`, `modules.go`)
+- [ ] Dependências apontam para dentro; `internal/platform/` não importa feature
 
 ### 4. Padrões de Código
 Consulte `/ai/rules/code-style.md` e verifique:
 - [ ] Nomenclatura em inglês, camelCase/PascalCase correto
 - [ ] Erros verificados e não ignorados com `_`
 - [ ] Sem comentários desnecessários (apenas WHY quando não óbvio)
-- [ ] Anotações Swagger presentes nos handlers públicos
+- [ ] DTOs com tags de validação Huma; JSON em snake_case
+- [ ] `make lint` sem problemas
 - [ ] Build tag `//go:build integration` nos testes de integração
 
 ### 5. Testes
 - [ ] Testes unitários cobrem os caminhos happy path e error
-- [ ] Mocks configurados com `AssertExpectations`
+- [ ] Mocks gerados pelo mockery (`make mocks`), sem edição manual
 - [ ] Testes de integração usam `//go:build integration`
 - [ ] Testes passam (`make test`)
 
@@ -56,7 +57,7 @@ Para cada problema encontrado, forneça:
 
 ```
 **Severidade:** [Critical / High / Medium / Low]
-**Arquivo:** `internal/handlers/user_handler.go:45`
+**Arquivo:** `internal/user/handler.go:45`
 **Problema:** [descrição clara do problema]
 **Sugestão:** [como corrigir]
 ```

@@ -185,3 +185,12 @@ func TestNew_UnknownResolverNameFails(t *testing.T) {
 	assert.Error(t, err)
 	assert.False(t, errors.Is(err, ErrNoCredentials))
 }
+
+// Fail-closed: a v1 caller on a route registered without Protect has no permission to check, so it is denied.
+func TestMiddleware_V1DeniedOnRouteWithoutProtect(t *testing.T) {
+	az := newAZ(t, enabled, &fakeResolver{name: "v1", p: &Principal{AuthVersion: "v1", LegacyPermissionIDs: []int{1}}})
+	api := setup(t, az, nil)
+	resp := api.Get("/x")
+	assert.Equal(t, http.StatusForbidden, resp.Code)
+	assert.Contains(t, resp.Body.String(), "insufficient_permissions")
+}

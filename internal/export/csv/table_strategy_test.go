@@ -18,11 +18,11 @@ func TestGenerateTable_Success(t *testing.T) {
 		Format:     export.FormatCSV,
 		SourceType: export.SourceTable,
 		Delimiter:  ",",
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name", "email", "active"},
-			"rows": []interface{}{
-				[]interface{}{"Alice", "alice@example.com", true},
-				[]interface{}{"Bob", "bob@example.com", false},
+		Payload: map[string]any{
+			"columns": []any{"name", "email", "active"},
+			"rows": []any{
+				[]any{"Alice", "alice@example.com", true},
+				[]any{"Bob", "bob@example.com", false},
 			},
 		},
 	}
@@ -48,11 +48,11 @@ func TestGenerateTable_CustomDelimiterAndFileName(t *testing.T) {
 		Format:     export.FormatCSV,
 		SourceType: export.SourceTable,
 		Delimiter:  ";",
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name", "score"},
-			"rows": []interface{}{
-				[]interface{}{"Alice", 9.5},
-				[]interface{}{"Bob", 8.0},
+		Payload: map[string]any{
+			"columns": []any{"name", "score"},
+			"rows": []any{
+				[]any{"Alice", 9.5},
+				[]any{"Bob", 8.0},
 			},
 		},
 	}
@@ -70,10 +70,10 @@ func TestGenerateTable_InvalidColumns(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatCSV,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name", ""},
-			"rows": []interface{}{
-				[]interface{}{"Alice", "alice@example.com"},
+		Payload: map[string]any{
+			"columns": []any{"name", ""},
+			"rows": []any{
+				[]any{"Alice", "alice@example.com"},
 			},
 		},
 	}
@@ -89,10 +89,10 @@ func TestGenerateTable_InvalidRowLength(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatCSV,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name", "email"},
-			"rows": []interface{}{
-				[]interface{}{"Alice"},
+		Payload: map[string]any{
+			"columns": []any{"name", "email"},
+			"rows": []any{
+				[]any{"Alice"},
 			},
 		},
 	}
@@ -111,10 +111,10 @@ func TestGenerateTable_ContextCancelled(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatCSV,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name"},
-			"rows": []interface{}{
-				[]interface{}{"Alice"},
+		Payload: map[string]any{
+			"columns": []any{"name"},
+			"rows": []any{
+				[]any{"Alice"},
 			},
 		},
 	}

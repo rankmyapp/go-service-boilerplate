@@ -54,3 +54,14 @@ func TestNormalize(t *testing.T) {
 	assert.Equal(t, 100, Request{Limit: 500}.Normalize(20, 100).Limit)
 	assert.Equal(t, 10, Request{Limit: 10}.Normalize(20, 100).Limit)
 }
+
+func BenchmarkBuild(b *testing.B) {
+	items := make([]string, 101)
+	for i := range items {
+		items[i] = "id"
+	}
+	r := Request{Limit: 100}
+	for b.Loop() {
+		_ = r.Build(items, id)
+	}
+}

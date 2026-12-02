@@ -19,9 +19,9 @@ func TestGenerate_Success(t *testing.T) {
 		Format:     export.FormatPDF,
 		SourceType: export.SourceTable,
 		FileName:   "anomalies_export",
-		Payload: map[string]interface{}{
+		Payload: map[string]any{
 			"title": "Detailed historical anomalies",
-			"columns": []interface{}{
+			"columns": []any{
 				"date",
 				"metric",
 				"value",
@@ -30,8 +30,8 @@ func TestGenerate_Success(t *testing.T) {
 				"expected_value",
 				"explanation",
 			},
-			"rows": []interface{}{
-				[]interface{}{
+			"rows": []any{
+				[]any{
 					"21/01/2026",
 					"Downloads",
 					"1,560",
@@ -60,9 +60,9 @@ func TestGenerate_DefaultFileName(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatPDF,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name"},
-			"rows":    []interface{}{[]interface{}{"Alice"}},
+		Payload: map[string]any{
+			"columns": []any{"name"},
+			"rows":    []any{[]any{"Alice"}},
 		},
 	}
 
@@ -77,10 +77,10 @@ func TestGenerate_InvalidPayload(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatPDF,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name", "email"},
-			"rows": []interface{}{
-				[]interface{}{"Alice"},
+		Payload: map[string]any{
+			"columns": []any{"name", "email"},
+			"rows": []any{
+				[]any{"Alice"},
 			},
 		},
 	}
@@ -99,9 +99,9 @@ func TestGenerate_ContextCancelled(t *testing.T) {
 	req := export.Request{
 		Format:     export.FormatPDF,
 		SourceType: export.SourceTable,
-		Payload: map[string]interface{}{
-			"columns": []interface{}{"name"},
-			"rows":    []interface{}{[]interface{}{"Alice"}},
+		Payload: map[string]any{
+			"columns": []any{"name"},
+			"rows":    []any{[]any{"Alice"}},
 		},
 	}
 

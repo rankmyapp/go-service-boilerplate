@@ -18,8 +18,8 @@ var ErrInvalidTablePayload = apperr.New(apperr.KindInvalid, "invalid table paylo
 type tableStrategy struct{}
 
 type tablePayload struct {
-	Columns []string        `json:"columns"`
-	Rows    [][]interface{} `json:"rows"`
+	Columns []string `json:"columns"`
+	Rows    [][]any  `json:"rows"`
 }
 
 func NewTableStrategy() *tableStrategy {
@@ -45,7 +45,7 @@ func (s *tableStrategy) Prepare(req export.Request) (*export.File, error) {
 	}, nil
 }
 
-func decodeTablePayload(raw interface{}) (*tablePayload, error) {
+func decodeTablePayload(raw any) (*tablePayload, error) {
 	var encoded []byte
 
 	switch v := raw.(type) {
@@ -108,7 +108,7 @@ func tableRows(payload *tablePayload) iter.Seq[[]string] {
 	}
 }
 
-func tableCellToString(v interface{}) string {
+func tableCellToString(v any) string {
 	switch cell := v.(type) {
 	case nil:
 		return ""

@@ -9,7 +9,7 @@ O agente **não pode** realizar as seguintes ações de forma autônoma:
 | Introduzir novo banco de dados | Impacto em infraestrutura e operação |
 | Introduzir novo broker/mensageria | Impacto arquitetural significativo |
 | Trocar linguagem do serviço | Impacto total no repositório |
-| Trocar framework HTTP principal | Impacto em toda a camada de handlers |
+| Trocar o framework HTTP (Gin + Huma) | Impacto em todos os handlers e no contrato OpenAPI |
 | Adicionar dependência sem manutenção ativa | Risco de segurança e abandono |
 | Usar biblioteca sem licença clara | Risco jurídico |
 | Usar pacote com vulnerabilidade crítica conhecida | Risco de segurança |
@@ -17,26 +17,30 @@ O agente **não pode** realizar as seguintes ações de forma autônoma:
 | Enviar dados para fornecedor externo | Risco de vazamento de dados |
 | Remover autenticação ou autorização existente | Risco de segurança crítico |
 | Reduzir cobertura de testes | Redução de qualidade |
-| Desabilitar lint, CI ou verificações de segurança | Risco de qualidade e segurança |
-| Alterar Dockerfile, docker-compose, Makefile, CI/CD | Impacto em infraestrutura |
+| Desabilitar lint, hooks, CI ou verificações de segurança | Risco de qualidade e segurança |
+| Alterar Dockerfile, docker-compose, Makefile, CI/CD, `.golangci.yml`, `lefthook.yml` | Impacto em infraestrutura |
 
 ## Tecnologias Proibidas (sem exceção)
 
 | Tecnologia | Motivo |
 |---|---|
-| Frameworks de DI automático (wire, dig, fx) | Contradiz wiring explícito no `main.go` |
-| ORM completo (gorm) | Contradiz uso direto do driver MongoDB |
-| `gorilla/mux` | Substituído pelo Gin já adotado |
-| Qualquer lib que acesse `.env` diretamente além do godotenv | Risco de duplicidade e inconsistência |
+| Frameworks de DI automático (wire, dig, fx) | Contradiz o wiring explícito em `cmd/api/` |
+| ORM/ODM completo (gorm, mgm etc.) | Contradiz o uso direto do driver MongoDB |
+| Outro router HTTP (chi, echo, fiber etc.) | Gin + Huma já adotados |
+| Geradores de OpenAPI por anotação (swaggo) | Removidos na v2: o Huma gera o OpenAPI a partir dos tipos |
+| `go.uber.org/mock` (mockgen) | Removido na v2: substituído pelo mockery (mocks testify) |
+| Rate limit em memória no serviço | Não vale entre réplicas; rate limit fica no Kong |
+| Qualquer lib que acesse `.env` além do godotenv | Duplicidade e inconsistência |
+| `samber/lo` e similares | `slices`, `maps` e `iter` da stdlib cobrem |
 
 ## Padrões Proibidos (independente de tecnologia)
 
-- Wildcard CORS (`*`) em produção
+- Wildcard CORS (`*`) fora de `APP_ENV=local`
 - Secrets hardcoded em qualquer arquivo Go ou de configuração
 - Logs com tokens, passwords ou dados sensíveis
-- `context.TODO()` ou `context.Background()` em handlers (usar `c.Request.Context()`)
-- Goroutines sem controle de ciclo de vida (sem WaitGroup ou canal de shutdown)
-- `panic()` fora de `main.go` (sem recover)
+- `context.TODO()` ou `context.Background()` em código de request (usar o `ctx` recebido)
+- Goroutines sem controle de ciclo de vida (sem `ctx`, `WaitGroup` ou closer na `lifecycle.Stack`)
+- `panic()` fora de `main` e de `TestMain`
 
 ## Processo para Solicitar Exceção
 
