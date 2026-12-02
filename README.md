@@ -16,6 +16,7 @@ Template para novos serviços Go da RankMyApp.
 Go 1.27, Docker, `make`, `curl` e `git`. As outras ferramentas vêm com o projeto: mockery, lefthook,
 air e govulncheck pela diretiva `tool` do `go.mod`, e o golangci-lint por `make lint-install`.
 
+<!-- setup:begin setup -->
 ## Criar um serviço novo
 
 ```bash
@@ -46,6 +47,7 @@ ele apaga a si mesmo. Se algo falhar, ele se mantém para você corrigir e rodar
 | `example-user` | Exemplo de CRUD com validação, paginação por cursor e repositório Mongo |
 | `example-export` | Exemplo de export CSV/PDF/JPEG com streaming e uma demo de SSE |
 
+<!-- setup:end setup -->
 ## Desenvolvimento
 
 ```bash

@@ -96,7 +96,7 @@ Use os recursos novos em vez dos padrões antigos. Onde já aparecem no código:
 | 1.24 | `omitzero` | DTOs (`internal/user/handler.go`, `internal/platform/pagination`) | Preferir a `omitempty` para `time.Time` e structs |
 | 1.24 | `t.Context()` | testes | Contexto de teste, cancelado no fim |
 | 1.24 | `b.Loop()` | benchmarks | Laço de benchmark (não usar `b.N`) |
-| 1.23/1.24 | iteradores, `strings.SplitSeq` | `internal/export/csv`, `authv1`, `cmd/setup` | Preferir a `strings.Split` quando só itera; `iter.Seq` para produzir linhas |
+| 1.23/1.24 | iteradores, `strings.SplitSeq` | `internal/export/csv`, `authv1` | Preferir a `strings.Split` quando só itera; `iter.Seq` para produzir linhas |
 | 1.25 | `sync.WaitGroup.Go` | — | Para disparar goroutines com espera, em vez de `Add`/`Done` |
 | 1.25 | `testing/synctest` | `internal/export/handler_test.go` | Testes que dependem de tempo |
 | 1.25 | `http.CrossOriginProtection` | `internal/platform/httpserver/middleware.go` | Proteção CSRF; já ativo, não duplicar |

@@ -353,7 +353,7 @@ func drawGrid(img *image.RGBA, plot image.Rectangle, categoryCount int) {
 	}
 
 	if categoryCount > 1 {
-		for i := 0; i < categoryCount; i++ {
+		for i := range categoryCount {
 			x := pointX(i, categoryCount, plot)
 			drawLine(img, image.Pt(x, plot.Min.Y), image.Pt(x, maxY), gridColor)
 		}

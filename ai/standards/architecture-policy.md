@@ -33,7 +33,9 @@ Somente regras. A descrição de como o projeto está organizado fica em `/ai/co
 - Config da feature é um campo da `Config` raiz (`cmd/api/config.go`) com `envPrefix` próprio.
 - Repositórios com índices chamam `EnsureIndexes(ctx)` no wiring, antes de registrar as rotas.
 - Recurso aberto no startup registra closer na `lifecycle.Stack`.
+<!-- setup:begin setup -->
 - Marcadores `// setup:begin/end` **nunca dentro de blocos de import** (formatadores reordenam imports).
+<!-- setup:end setup -->
 
 ## Erros
 

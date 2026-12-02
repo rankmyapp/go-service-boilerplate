@@ -4,11 +4,16 @@ Template de serviços Go da RankMyApp: API REST com Gin + Huma (OpenAPI 3.1), Mo
 OpenTelemetry e auth v1 (JWT legado) / v2 (Samurai via Kong). Organizado por feature.
 `internal/user` e `internal/export` são **exemplos**; o setup remove o que não for usado.
 
+<!-- setup:begin setup -->
+> **Template:** `go run ./cmd/setup` transforma este repositório em um serviço novo (renomeia o módulo,
+> remove os módulos não escolhidos e apaga a si mesmo). `cmd/setup/` e os marcadores
+> `setup:begin/end` só existem no template.
+<!-- setup:end setup -->
+
 ## Comandos
 
 | Comando | O que faz |
 |---|---|
-| `go run ./cmd/setup` | Transforma o template em um serviço novo (roda uma vez e se apaga) |
 | `make dev` | Sobe Mongo/Redis/LGTM (compose) e roda a API com hot reload (air) |
 | `make test` | Testes de unidade (sem Docker) |
 | `make test-integration` | Unidade + integração (testcontainers, precisa de Docker) |
@@ -24,7 +29,6 @@ Um teste: `go test ./internal/user/ -run TestCreate_Returns201`.
 ```
 cmd/api/            main.go, run.go (wiring explícito), config.go (Config raiz),
                     modules.go + module_<nome>.go (um arquivo por módulo opcional)
-cmd/setup/          comando de setup (some depois de rodar)
 internal/platform/  núcleo: config, httpserver, mongodb, telemetry, apperr, pagination,
                     lifecycle, auth (+ authv1, authv2), cache/redis, debug — nunca importa features
 internal/user/      EXEMPLO: model, errors, service (+ interface Repository), repository_mongo, handler
@@ -39,7 +43,9 @@ internal/export/    EXEMPLO: estratégias csv/pdf/jpeg com streaming + SSE
 - Listagens sempre paginadas (`pagination`); nunca `find` sem limite.
 - `ctx` é o primeiro parâmetro; nada de `context.Background()` em request.
 - Testes de integração com build tag `integration`.
+<!-- setup:begin setup -->
 - Marcadores `setup:begin/end` nunca dentro de blocos de import.
+<!-- setup:end setup -->
 - Configuração só por variáveis de ambiente: fonte da verdade em `cmd/api/config.go` e `.env.example`.
 
 ## Contexto e regras detalhadas

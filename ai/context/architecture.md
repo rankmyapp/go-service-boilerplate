@@ -7,8 +7,8 @@ estão em `/ai/standards/architecture-policy.md`.
 
 API REST em Go organizada **por feature**: um núcleo fixo (`internal/platform/`) e uma pasta por
 feature (`internal/<feature>/`). O wiring é explícito em `cmd/api/`, sem framework de DI.
-Módulos opcionais (auth v1, auth v2, cache Redis e as features de exemplo) podem ser removidos pelo
-comando de setup (`go run ./cmd/setup`).
+Módulos opcionais (auth v1, auth v2, cache Redis e as features de exemplo) ficam isolados em
+pacotes próprios e em `cmd/api/module_<nome>.go`.
 
 ```
 Request HTTP
@@ -25,7 +25,6 @@ Gin (middlewares) ──► Huma (validação, OpenAPI, auth) ──► handler.
 | Pasta | Papel |
 |---|---|
 | `cmd/api/` | Entrypoint e wiring. `main.go` trata sinais e exit code; `run.go` monta tudo em ordem; `config.go` tem a `Config` raiz e a `MongoConfig`; `modules.go` chama os módulos; `module_<nome>.go` tem o wiring de cada módulo opcional |
-| `cmd/setup/` | Setup interativo (ou por flags) que transforma o template em um serviço novo e se apaga no fim |
 | `internal/platform/` | Núcleo reutilizável. **Nunca importa features** |
 | `internal/user/` | Feature de **exemplo** e referência do padrão (CRUD + paginação) |
 | `internal/export/` | Feature de **exemplo** (streaming de arquivo + SSE) |
@@ -73,6 +72,7 @@ middleware de auth → módulos → `srv.Run`.
 - `registerModules` (em `modules.go`) chama `register<Feature>` de cada `module_<nome>.go`, que cria
   repositório, chama `EnsureIndexes`, cria o service e registra as rotas.
 
+<!-- setup:begin setup -->
 ## Módulos Opcionais e Setup
 
 O setup conhece os módulos `auth-v1`, `auth-v2`, `cache-redis`, `example-user` e `example-export`.
@@ -87,6 +87,7 @@ Ao remover um módulo, o setup apaga essas partes e roda `go mod tidy`, `go fmt`
 `go build` e `go test`. O CI do template roda o setup com várias combinações para garantir que
 remover módulo não quebra o projeto.
 
+<!-- setup:end setup -->
 ## Vários Bancos
 
 Cada conexão é um campo tipado em `MongoConfig` (`cmd/api/config.go`), com prefixo próprio de

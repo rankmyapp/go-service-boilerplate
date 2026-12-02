@@ -73,3 +73,11 @@ func TestStripMarkers_SetupBlockSurvivesModulePass(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "a\n", string(got))
 }
+
+func TestStripMarkers_MarkdownPrefix(t *testing.T) {
+	src := "a\n<!-- setup:begin setup -->\nonly in the template\n<!-- setup:end setup -->\nb\n"
+	got, err := stripMarkers([]byte(src), map[string]bool{setupModule: true}, "<!--")
+	require.NoError(t, err)
+	assert.Equal(t, "a\nb\n", string(got))
+	assert.Equal(t, "<!--", markerPrefix("docs/x.md"))
+}

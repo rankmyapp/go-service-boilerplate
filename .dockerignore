@@ -3,5 +3,4 @@
 !go.sum
 !cmd/
 !internal/
-cmd/setup/
 **/*_test.go

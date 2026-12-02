@@ -6,12 +6,12 @@ import (
 	"regexp"
 )
 
-var markerRe = regexp.MustCompile(`^\s*(//|#)\s*setup:(begin|end)\s+(\S+)\s*$`)
+var markerRe = regexp.MustCompile(`^\s*(//|#|<!--)\s*setup:(begin|end)\s+(\S+)\s*(?:-->)?\s*$`)
 
 // stripMarkers removes setup blocks. For modules in drop, the whole block
 // (markers included) goes away; for kept modules only the marker lines go
 // (except the "setup" block, see below).
-// Only markers written with prefix ("//" or "#") are considered. Unbalanced
+// Only markers written with prefix ("//", "#" or "<!--") are considered. Unbalanced
 // or nested markers are an error naming the line.
 func stripMarkers(src []byte, drop map[string]bool, prefix string) ([]byte, error) {
 	lines := bytes.SplitAfter(src, []byte("\n"))

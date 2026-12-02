@@ -2,9 +2,8 @@
 
 ## Features de Exemplo
 
-`internal/user/` e `internal/export/` são **exemplos** do padrão do template. O setup
-(`go run ./cmd/setup`) remove os que não forem mantidos (módulos `example-user` e
-`example-export`). Não trate essas features como domínio real do serviço.
+`internal/user/` e `internal/export/` (quando presentes) são **exemplos** do padrão do template
+(módulos `example-user` e `example-export`). Não trate essas features como domínio real do serviço.
 
 ### `internal/user/` — referência do padrão
 

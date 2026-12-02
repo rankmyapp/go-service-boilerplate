@@ -68,6 +68,8 @@ func markerPrefix(path string) string {
 	switch {
 	case strings.HasSuffix(base, ".go"):
 		return "//"
+	case strings.HasSuffix(base, ".md"):
+		return "<!--"
 	case base == "Makefile", base == "Dockerfile", strings.HasSuffix(base, ".env.example"),
 		strings.HasSuffix(base, ".yml"), strings.HasSuffix(base, ".yaml"),
 		strings.HasSuffix(base, ".toml"), strings.HasSuffix(base, ".properties"):

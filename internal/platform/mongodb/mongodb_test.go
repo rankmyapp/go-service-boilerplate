@@ -48,13 +48,13 @@ func TestMonitor_RecordsSpanPerCommand(t *testing.T) {
 	m.Succeeded(
 		ctx,
 		&event.CommandSucceededEvent{
-			CommandFinishedEvent: event.CommandFinishedEvent{ConnectionID: "c1", RequestID: 1},
+			ConnectionID: "c1", RequestID: 1,
 		},
 	)
 	m.Started(ctx, &event.CommandStartedEvent{CommandName: "weirdCommand", ConnectionID: "c1", RequestID: 2})
 	m.Failed(
 		ctx,
-		&event.CommandFailedEvent{CommandFinishedEvent: event.CommandFinishedEvent{ConnectionID: "c1", RequestID: 2}},
+		&event.CommandFailedEvent{ConnectionID: "c1", RequestID: 2},
 	)
 
 	spans := rec.Ended()
