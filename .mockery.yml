@@ -1,0 +1,15 @@
+# Mocks are generated next to each interface as mocks_test.go (package-local,
+# never compiled into the service). Run: make mocks
+# Add a package below when a feature declares a new interface.
+all: false
+dir: '{{.InterfaceDir}}'
+filename: mocks_test.go
+force-file-write: true
+formatter: goimports
+structname: '{{.Mock}}{{.InterfaceName}}'
+pkgname: '{{.SrcPackageName}}'
+template: testify
+packages:
+  github.com/rankmyapp/go-service-boilerplate/internal/user:
+    interfaces:
+      Repository: {}

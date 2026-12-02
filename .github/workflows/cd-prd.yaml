@@ -1,0 +1,98 @@
+name: CD [PROD]
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+env:
+  ECR_REGISTRY: 431308244553.dkr.ecr.us-east-1.amazonaws.com
+  ECR_REPOSITORY: go-service-boilerplate
+
+jobs:
+  build:
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      image_tag: ${{ steps.build-image.outputs.image_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_PRD }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_PRD }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push the image to Amazon ECR
+        id: build-image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          IMAGE_TAG=${GITHUB_SHA}
+          docker build --pull --no-cache --build-arg SERVICE_VERSION="$GITHUB_SHA" -t $REGISTRY/$ECR_REPOSITORY:${IMAGE_TAG} -f Dockerfile .
+          docker push $REGISTRY/$ECR_REPOSITORY:${IMAGE_TAG}
+
+          # Also tag as latest
+          docker tag $REGISTRY/$ECR_REPOSITORY:${IMAGE_TAG} $REGISTRY/$ECR_REPOSITORY:latest
+          docker push $REGISTRY/$ECR_REPOSITORY:latest
+
+          echo "image_tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
+          echo "✅ Build completed: ${REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+  deploy:
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    environment: prod
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_PRD }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_PRD }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Clone helm-rank and update image
+        env:
+          TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          git config --global user.email "actions@github.com"
+          git config --global user.name "GitHub Actions"
+
+          git clone "https://${TOKEN}@github.com/rankmyapp/helm-rank.git"
+          cd helm-rank/go-service-boilerplate
+
+          echo "📦 Updating image in values-prd.yaml..."
+          sed -i "s|^image:.*|image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${GITHUB_SHA}|g" values-prd.yaml
+
+          echo "🧾 Preview after substitution:"
+          grep "image:" values-prd.yaml || echo "⚠️ No 'image:' line found!"
+
+          git add values-prd.yaml
+          if git diff --cached --quiet; then
+            echo "✅ Nothing to commit, image is already updated."
+          else
+            git commit -m "Bump go-service-boilerplate image to ${GITHUB_SHA}"
+            git push origin master
+            echo "✅ Pushed new image tag to helm-rank. ArgoCD will handle the deployment."
+          fi

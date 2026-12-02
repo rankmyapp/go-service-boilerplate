@@ -1,0 +1,26 @@
+# Install with: make hooks
+pre-commit:
+  parallel: true
+  commands:
+    fmt:
+      glob: "*.go"
+      run: ./bin/golangci-lint fmt {staged_files}
+      stage_fixed: true
+    lint:
+      glob: "*.go"
+      run: ./bin/golangci-lint run --new-from-rev=HEAD --fast-only
+
+commit-msg:
+  commands:
+    conventional:
+      # Same rules as ai/rules/git-conventions.md
+      run: |
+        head -1 {1} | grep -qE '^(feat|fix|chore|docs|refactor|test|perf|ci|build|style|revert)(\([a-z0-9._/-]+\))?!?: .+' || {
+          echo "commit message must follow Conventional Commits: type(scope): description"
+          exit 1
+        }
+
+pre-push:
+  commands:
+    test:
+      run: go test ./...

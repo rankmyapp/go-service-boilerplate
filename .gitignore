@@ -1,33 +1,26 @@
-# Binaries
+# Binaries and build output
 bin/
+/api
+tmp/
 *.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary
 *.test
 
-# Output of the go coverage tool
+# Coverage
+coverage.*
 *.out
-coverage.html
 
-# Dependency directories
-vendor/
-
-# IDE
+# IDE / OS
 .idea/
 .vscode/
 *.swp
-*.swo
-
-# OS
 .DS_Store
-Thumbs.db
 
-# Config (contains credentials)
+# Local config (credentials)
 .env
+.claude/settings.local.json
 
-# Estado operacional da IA
+# AI operational state
 ai/state/STATE.md
+
+# Plan execution scratch
+.superpowers/

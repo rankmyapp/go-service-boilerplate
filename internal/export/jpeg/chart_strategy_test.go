@@ -1,0 +1,124 @@
+package jpeg
+
+import (
+	"bytes"
+	"context"
+	stdjpeg "image/jpeg"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/export"
+)
+
+func TestGenerate_Success(t *testing.T) {
+	strategy := NewChartStrategy()
+
+	req := export.Request{
+		Format:     export.FormatJPEG,
+		SourceType: export.SourceChart,
+		Payload: map[string]any{
+			"categories": []any{"2026-01-01", "2026-01-02", "2026-01-03"},
+			"series": []any{
+				map[string]any{
+					"name":   "downloads",
+					"values": []any{120.0, 180.0, 260.0},
+				},
+			},
+		},
+	}
+
+	file, err := generate(context.Background(), strategy, req)
+	require.NoError(t, err)
+	require.NotNil(t, file)
+
+	assert.Equal(t, "chart_export.jpeg", file.FileName)
+	assert.Equal(t, "image/jpeg", file.ContentType)
+	require.Greater(t, len(file.Data), 2)
+	assert.Equal(t, byte(0xFF), file.Data[0])
+	assert.Equal(t, byte(0xD8), file.Data[1])
+
+	img, err := stdjpeg.Decode(bytes.NewReader(file.Data))
+	require.NoError(t, err)
+	assert.Equal(t, defaultWidth, img.Bounds().Dx())
+	assert.Equal(t, defaultHeight, img.Bounds().Dy())
+}
+
+func TestGenerate_CustomSizeAndFileName(t *testing.T) {
+	strategy := NewChartStrategy()
+
+	req := export.Request{
+		FileName:   "anomalies_chart",
+		Format:     export.FormatJPEG,
+		SourceType: export.SourceChart,
+		Payload: map[string]any{
+			"width":      900.0,
+			"height":     500.0,
+			"quality":    75.0,
+			"categories": []any{"A", "B"},
+			"series": []any{
+				map[string]any{
+					"name":   "downloads",
+					"values": []any{100.0, 120.0},
+				},
+			},
+		},
+	}
+
+	file, err := generate(context.Background(), strategy, req)
+	require.NoError(t, err)
+
+	assert.Equal(t, "anomalies_chart.jpeg", file.FileName)
+	img, err := stdjpeg.Decode(bytes.NewReader(file.Data))
+	require.NoError(t, err)
+	assert.Equal(t, 900, img.Bounds().Dx())
+	assert.Equal(t, 500, img.Bounds().Dy())
+}
+
+func TestGenerate_InvalidPayload(t *testing.T) {
+	strategy := NewChartStrategy()
+
+	req := export.Request{
+		Format:     export.FormatJPEG,
+		SourceType: export.SourceChart,
+		Payload: map[string]any{
+			"categories": []any{"A", "B"},
+			"series": []any{
+				map[string]any{
+					"name":   "downloads",
+					"values": []any{100.0},
+				},
+			},
+		},
+	}
+
+	_, err := generate(context.Background(), strategy, req)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrInvalidChartPayload)
+}
+
+func TestGenerate_ContextCancelled(t *testing.T) {
+	strategy := NewChartStrategy()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	req := export.Request{
+		Format:     export.FormatJPEG,
+		SourceType: export.SourceChart,
+		Payload: map[string]any{
+			"categories": []any{"A"},
+			"series": []any{
+				map[string]any{
+					"name":   "downloads",
+					"values": []any{1.0},
+				},
+			},
+		},
+	}
+
+	_, err := generate(ctx, strategy, req)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+}

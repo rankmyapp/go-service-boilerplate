@@ -13,7 +13,7 @@ Fluxo completo end-to-end para implementação de uma nova feature com agente de
 ### 1. Carregar Contexto
 ```
 Leia antes de iniciar qualquer tarefa:
-- CLAUDE.md (entrypoint)
+- AGENTS.md (entrypoint)
 - /ai/context/architecture.md
 - /ai/context/domains.md
 - /ai/context/tech-stack.md
@@ -70,52 +70,51 @@ Antes de implementar, verificar se o plano respeita:
 ### 6. Implementar
 Usar o prompt `/ai/prompts/implement.md`.
 
-Seguir a ordem Clean Architecture:
-1. Model
-2. Interface do repositório
-3. Implementação MongoDB
-4. Usecase
-5. Handler
-6. Wiring no `main.go`
+Seguir a ordem por feature, dentro de `internal/<feature>/` (detalhes no prompt):
+1. `model.go` e `errors.go`
+2. `service.go` (com a interface `Repository`)
+3. `repository_mongo.go`
+4. `handler.go`
+5. Wiring em `cmd/api/` (`config.go` e `modules.go`)
+6. `.env.example`
 
 Atualizar `/ai/state/STATE.md` após blocos relevantes de alteração, registrando arquivos alterados, decisões tomadas e próximo passo.
 
 ### 7. Escrever Testes
-- Testes unitários do usecase (mock do repository)
-- Testes unitários do handler (mock do usecase)
-- Testes de integração do repository (`//go:build integration`)
+- Mocks: adicionar a interface em `.mockery.yml` e rodar `make mocks`
+- Unidade do service (mock do `Repository`)
+- Handler com `humatest`
+- Integração do repositório (`//go:build integration`, testcontainers)
 
 Rodar e confirmar:
 ```bash
 make test
-make test-integration  # se aplicável
+make test-integration  # se tocou repositório ou wiring
+make lint
 ```
 
 Registrar em `/ai/state/STATE.md` os comandos executados e o resultado resumido.
 
-### 8. Regenerar Swagger
-```bash
-make swagger
-```
-
-### 9. Revisão de Código
+### 8. Revisão de Código
 - Agente faz auto-revisão usando `/ai/prompts/review-code.md`
 - Humano revisa o diff completo
 
 **Nenhum commit sem revisão humana.**
 
-### 10. Validar Segurança
+### 9. Validar Segurança
 Checar antes do PR:
 - [ ] Nenhum secret no código ou testes
 - [ ] Logs sem dados sensíveis
-- [ ] Respostas de erro sem stack trace
+- [ ] Respostas de erro via `apperr.ToHuma`, sem `err.Error()` interno
+- [ ] Toda rota nova com `az.Protect` (ou `auth.Public` aprovado)
+- [ ] `make vuln` sem vulnerabilidades
 - [ ] Novas dependências aprovadas
 
-### 11. Commit e PR
+### 10. Commit e PR
 Após aprovação humana:
 ```bash
 git add <arquivos específicos>
-git commit -m "feat(PROJ-123): descrição do que foi implementado"
+git commit -m "feat(<feature>): descrição do que foi implementado"  # lefthook valida a mensagem
 git push -u origin feat/PROJ-123-nome-da-feature
 ```
 
@@ -129,7 +128,8 @@ Descrição do PR deve incluir:
 
 - [ ] `make test` passa
 - [ ] `make test-integration` passa (se aplicável)
-- [ ] Swagger atualizado
+- [ ] `make lint` sem problemas
+- [ ] OpenAPI conferido em `/docs` (gerado pelo Huma)
 - [ ] Revisão humana aprovada
 - [ ] Nenhum secret exposto
 - [ ] PR criado com descrição completa

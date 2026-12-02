@@ -1,85 +1,74 @@
 # Tech Stack
 
-## Linguagem e Runtime
+Fonte da verdade das versões: `go.mod` (libs e ferramentas da diretiva `tool`), `Makefile`
+(versão do golangci-lint) e `Dockerfile` (imagens). Este arquivo não repete versões.
 
-| Tecnologia | Versão | Uso |
+## Linguagem
+
+- Go na versão do `go.mod` (linha `go`). Recursos de Go usados: ver `/ai/rules/code-style.md`.
+
+## Bibliotecas por Área
+
+| Área | Lib | Onde é usada |
 |---|---|---|
-| Go | 1.25+ | Linguagem principal |
+| HTTP | Gin + Huma v2 (adapter `humagin`) | `internal/platform/httpserver`, handlers |
+| Config | `caarlos0/env` + `joho/godotenv` (só `.env` local) | `internal/platform/config` |
+| Banco | `go.mongodb.org/mongo-driver/v2` | `internal/platform/mongodb`, `repository_mongo.go` |
+| Auth v1 | `golang-jwt/jwt/v5` | `internal/platform/auth/authv1` |
+| Logs | `log/slog` (stdlib) | `internal/platform/telemetry/logger.go` |
+| Telemetria | OpenTelemetry SDK, exportadores OTLP gRPC, `otelgin`, métricas de runtime | `internal/platform/telemetry`, `httpserver` |
+| Concorrência | `golang.org/x/sync` (`singleflight`, `errgroup`) | `cache/redis` |
+| Cache (opcional) | `redis/go-redis/v9` + `redisotel` | `internal/platform/cache/redis` |
+| Testes | `testify`, mockery v3 (template testify), `testcontainers-go` (Mongo e Redis), `humatest` | `*_test.go` |
+| Só no exemplo export | `go-pdf/fpdf`, `golang.org/x/image` | `internal/export/pdf`, `internal/export/jpeg` |
 
-## Framework e Bibliotecas Core
+## Ferramentas
 
-| Biblioteca | Uso |
-|---|---|
-| `github.com/gin-gonic/gin` | HTTP framework (router, middleware, binding) |
-| `go.mongodb.org/mongo-driver` | Driver oficial MongoDB |
-| `github.com/golang-jwt/jwt/v5` | Validação e parsing de JWT |
-| `github.com/joho/godotenv` | Carrega `.env` em variáveis de ambiente |
-| `log/slog` (stdlib) | Logging estruturado (JSON/text) |
-
-## Documentação de API
-
-| Biblioteca | Uso |
-|---|---|
-| `github.com/swaggo/swag` | Geração de OpenAPI/Swagger via anotações |
-| `github.com/swaggo/gin-swagger` | Endpoint Swagger UI no Gin |
-| `github.com/swaggo/files` | Assets estáticos do Swagger |
-
-## Export
-
-| Biblioteca | Uso |
-|---|---|
-| `github.com/go-pdf/fpdf` | Geração de PDF |
-| `golang.org/x/image` | Processamento de imagens (JPEG) |
-
-## Testes
-
-| Biblioteca | Uso |
-|---|---|
-| `github.com/stretchr/testify` | Asserts e mocks (testify/mock) |
-| `github.com/testcontainers/testcontainers-go` | Testes de integração com MongoDB real |
-| `go.uber.org/mock` | Geração de mocks (mockgen) |
+| Ferramenta | Como roda | Config |
+|---|---|---|
+| mockery v3 | `go tool mockery` (`make mocks`) | `.mockery.yml` |
+| lefthook | `go tool lefthook` (`make hooks`) | `lefthook.yml` |
+| air | `go tool air` (`make dev`) | `.air.toml` |
+| govulncheck | `go tool govulncheck` (`make vuln`) | — |
+| golangci-lint v2 | binário fixo em `./bin` (`make lint-install`) | `.golangci.yml` |
 
 ## Infraestrutura
 
-| Tecnologia | Uso |
+| Item | Arquivo |
 |---|---|
-| Docker | Containerização (multi-stage build) |
-| Docker Compose | Orquestração local (API + MongoDB) |
-| MongoDB | Banco de dados principal |
+| Imagem (multi-stage, distroless nonroot, sem `.env`) | `Dockerfile` |
+| Infra local (Mongo, Redis opcional, Grafana LGTM) | `docker-compose.yaml` |
+| CI (lint, testes, integração, govulncheck) | `.github/workflows/ci.yaml` |
+| CD (ECR, tag = SHA) | `.github/workflows/cd-dev.yaml`, `.github/workflows/cd-prd.yaml` |
+| Sonar | `.github/workflows/sonarqube.yaml`, `sonar-project.properties` |
+| Atualização de dependências | `renovate.json` |
 
-## Comandos do Projeto
+Deploy: imagem no ECR, chart no `helm-rank`, ArgoCD.
+
+## Comandos
+
+Lista completa: `make help` (ou `Makefile`). Os principais:
 
 ```bash
-make run              # Gera Swagger + inicia servidor
-make build            # Compila binário em bin/api
-make test             # Testes unitários
-make test-integration # Testes de integração (requer Docker)
-make swagger          # Regenera docs Swagger
-make docker-build     # Builda imagem Docker
-make docker-up        # Sobe API + MongoDB
-make docker-down      # Para os containers
-make clean            # Remove binários
+make dev              # compose + API com hot reload (air)
+make test             # unidade, sem Docker
+make test-integration # unidade + integração (testcontainers, precisa de Docker)
+make lint / make fmt  # golangci-lint
+make mocks            # gera mocks_test.go
+make vuln             # govulncheck
+make docker-build     # imagem local
 ```
 
 ## Variáveis de Ambiente
 
-| Variável | Default | Descrição |
-|---|---|---|
-| `SERVER_PORT` | `8080` | Porta do servidor |
-| `CORS_ALLOWED_ORIGINS` | vazio | Origins permitidas (CSV) |
-| `LOG_LEVEL` | `info` | `debug\|info\|warn\|error` |
-| `LOG_FORMAT` | `json` | `json\|text` |
-| `LOG_ADD_SOURCE` | `false` | Inclui arquivo/linha no log |
-| `AUTH_ENABLED` | `false` | Habilita validação JWT |
-| `AUTH_JWT_SECRET` | vazio | Segredo JWT (obrigatório se habilitado) |
-| `AUTH_JWT_ISSUER` | vazio | Issuer JWT |
-| `AUTH_JWT_AUDIENCE` | vazio | Audience JWT |
-| `DB_CONNECTIONS` | `primary` | Nomes das conexões (CSV) |
-| `DB_PRIMARY_KIND` | `mongodb` | Tipo do banco |
-| `DB_PRIMARY_URI` | `mongodb://localhost:27017` | URI de conexão |
-| `DB_PRIMARY_DATABASE` | `appdb` | Nome do database |
+Não são listadas aqui. Fontes:
+
+- `cmd/api/config.go` — `Config` raiz; cada bloco aponta para a struct do pacote dono
+  (`httpserver.Config`, `mongodb.Conn`, `auth.Config`, `authv1.Config` etc.), com nomes e defaults
+  nas tags `env`/`envDefault`.
+- `.env.example` — exemplo comentado de todas as variáveis.
 
 ## Build Tags
 
-- Sem tag → apenas testes unitários (sem Docker)
-- `-tags=integration` → inclui testes de integração (Testcontainers)
+- Sem tag: só testes de unidade (`make test`).
+- `-tags=integration`: inclui testes com testcontainers (`make test-integration`).

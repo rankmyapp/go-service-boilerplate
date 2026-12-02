@@ -14,17 +14,21 @@ Para cada arquivo, indique se será **criado**, **modificado** ou **lido**:
 
 ```
 CRIAR:
-- models/produto.go
-- internal/repository/produto_repository.go
-- internal/repository/mongo/produto_repo_mongo.go
-- internal/usecase/produto_usecase.go
-- internal/handlers/produto_handler.go
+- internal/produto/model.go
+- internal/produto/errors.go
+- internal/produto/service.go (+ interface Repository)
+- internal/produto/repository_mongo.go
+- internal/produto/handler.go
+- internal/produto/*_test.go
 
 MODIFICAR:
-- cmd/api/main.go (wiring)
+- cmd/api/config.go (config da feature)
+- cmd/api/modules.go (wiring)
+- .mockery.yml (interface nova)
+- .env.example (variáveis novas)
 
 LER:
-- internal/handlers/user_handler.go (referência de padrão)
+- internal/user/ (referência de padrão)
 ```
 
 ### 3. Descrever Mudanças por Arquivo
@@ -36,20 +40,17 @@ Para cada arquivo, descreva o que será implementado (não como, apenas o quê).
 - Há necessidade de migration ou mudança de schema?
 
 ### 5. Propor Ordem de Implementação
-Seguindo a Clean Architecture (de dentro para fora):
-1. Model (`models/`)
-2. Interface do repositório (`internal/repository/`)
-3. Implementação MongoDB (`internal/repository/mongo/`)
-4. Usecase (`internal/usecase/`)
-5. Handler (`internal/handlers/`)
-6. Wiring no `main.go`
-7. Testes (unitários + integração)
-8. Swagger: `make swagger`
+Por feature, de dentro para fora (ver `/ai/prompts/implement.md`):
+1. `model.go` e `errors.go`
+2. `service.go` (com a interface `Repository`) e seus testes
+3. `repository_mongo.go` e teste de integração
+4. `handler.go` e teste com `humatest`
+5. Wiring em `cmd/api/`
 
 ### 6. Sugerir Testes Necessários
-- Testes unitários do usecase (mock do repository)
-- Testes unitários do handler (mock do usecase)
-- Testes de integração do repository (Testcontainers)
+- Unidade do service (mock do `Repository` gerado por `make mocks`)
+- Handler com `humatest` (status, validação, auth)
+- Integração do repositório (Testcontainers, `//go:build integration`)
 
 ## Restrições
 

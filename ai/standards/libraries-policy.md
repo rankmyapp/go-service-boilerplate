@@ -5,7 +5,7 @@
 O agente deve verificar **todos** os itens abaixo antes de recomendar qualquer nova dependência:
 
 - [ ] O projeto já possui solução equivalente?
-- [ ] A stdlib do Go já oferece este recurso nativamente?
+- [ ] A stdlib do Go já oferece este recurso nativamente (`slices`, `maps`, `iter`, `log/slog`...)?
 - [ ] A biblioteca possui manutenção ativa (commits recentes, issues respondidas)?
 - [ ] A licença é compatível com uso comercial? (MIT, Apache 2.0, BSD são aceitas)
 - [ ] Há vulnerabilidades críticas conhecidas (CVE)?
@@ -40,24 +40,10 @@ Se qualquer item resultar em dúvida, **não adicionar** e apresentar para aprov
 | Lib que dificulta testes (singletons globais, init()) | Compromete testabilidade |
 | Dependências com muitas dependências transitivas | Aumenta risco de supply chain |
 
-## Dependências Diretas Atuais (go.mod)
+## Onde Ver as Dependências Atuais
 
-As seguintes dependências são aprovadas e fazem parte da stack oficial:
-
-```
-github.com/gin-gonic/gin         — HTTP framework
-github.com/go-pdf/fpdf           — PDF generation
-github.com/golang-jwt/jwt/v5     — JWT validation
-github.com/joho/godotenv         — .env loader
-github.com/stretchr/testify      — test assertions and mocks
-github.com/swaggo/files          — Swagger static assets
-github.com/swaggo/gin-swagger    — Swagger UI for Gin
-github.com/swaggo/swag           — OpenAPI generation
-github.com/testcontainers/...    — integration test containers
-go.mongodb.org/mongo-driver      — MongoDB driver
-golang.org/x/image               — image processing
-go.uber.org/mock                 — mock generation
-```
+O `go.mod` é a fonte da verdade (diretiva `require` para libs, diretiva `tool` para ferramentas).
+O catálogo do que é aprovado, sem versões, está em `/ai/standards/allowed-technologies.md`.
 
 ## Processo para Adicionar Nova Dependência
 
@@ -65,10 +51,18 @@ go.uber.org/mock                 — mock generation
 2. Verificar se não existe solução já no projeto
 3. Documentar justificativa no PR
 4. Obter aprovação do Tech Lead antes de adicionar ao `go.mod`
-5. Verificar vulnerabilidades: `go list -m -json all | nancy` ou equivalente
+5. Verificar vulnerabilidades: `make vuln` (govulncheck)
+6. Rodar `go mod tidy` e conferir que `make test` e `make lint` passam
 
 ## Atualização de Dependências
 
+- O Renovate (`renovate.json`) abre PRs de atualização de módulos, ferramentas `tool`, imagens do Dockerfile, actions e da versão do golangci-lint no `Makefile`
 - Atualizações de patch (ex: `v1.2.3` → `v1.2.4`): podem ser feitas com análise de changelog
 - Atualizações de minor (ex: `v1.2.x` → `v1.3.x`): verificar breaking changes, testar
 - Atualizações de major (ex: `v1.x` → `v2.x`): exigem aprovação humana e plano de migração
+
+## Ferramentas de Desenvolvimento
+
+- Ferramenta escrita em Go entra pela diretiva `tool` do `go.mod` (`go get -tool <módulo>`) e roda com `go tool <nome>`.
+- Exceção: golangci-lint, instalado como binário fixo em `./bin` pelo `Makefile` (a documentação dele desaconselha `tool`).
+- Não usar `go install` global para ferramentas do projeto.

@@ -1,0 +1,172 @@
+name: CD [DEV]
+
+on:
+  push:
+    branches:
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  EXPECTED_AWS_ACCOUNT_ID: "798037156796"
+  EXPECTED_EKS_CLUSTER_ARN: arn:aws:eks:us-east-1:798037156796:cluster/eks_dev
+  EKS_CLUSTER: eks_dev
+  KUBE_CONTEXT: rankdev
+  KUBE_NAMESPACE: apps-dev
+  ECR_REGISTRY: 798037156796.dkr.ecr.us-east-1.amazonaws.com
+  ECR_REPOSITORY: go-service-boilerplate
+  HELM_RELEASE: go-service-boilerplate
+  HELM_CHART: go-service-boilerplate
+
+jobs:
+  test:
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    name: Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests
+        run: go test ./...
+
+  build:
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    name: Build and publish image
+    runs-on: ubuntu-latest
+    needs: test
+    outputs:
+      image_tag: ${{ steps.image.outputs.image_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.PIPE_DEV_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.PIPE_DEV_SECRET_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Validate AWS account
+        run: |
+          set -euo pipefail
+          actual_account_id="$(aws sts get-caller-identity --query Account --output text)"
+          test "$actual_account_id" = "$EXPECTED_AWS_ACCOUNT_ID"
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Define image tag
+        id: image
+        run: |
+          set -euo pipefail
+          image_tag="dev-${GITHUB_SHA::7}"
+          echo "image_tag=$image_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          pull: true
+          no-cache: true
+          build-args: |
+            SERVICE_VERSION=${{ github.sha }}
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.image.outputs.image_tag }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:develop
+
+  deploy:
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    name: Deploy to DEV
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+
+    steps:
+      - name: Clone helm-rank
+        uses: actions/checkout@v4
+        with:
+          repository: rankmyapp/helm-rank
+          ref: master
+          token: ${{ secrets.HELM_RANK_TOKEN }}
+          path: helm-rank
+
+      - name: Configure Helm
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v4.1.4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.PIPE_DEV_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.PIPE_DEV_SECRET_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure rankdev context
+        run: |
+          set -euo pipefail
+          actual_account_id="$(aws sts get-caller-identity --query Account --output text)"
+          test "$actual_account_id" = "$EXPECTED_AWS_ACCOUNT_ID"
+          actual_cluster_arn="$(aws eks describe-cluster \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER" \
+            --query 'cluster.arn' \
+            --output text)"
+          test "$actual_cluster_arn" = "$EXPECTED_EKS_CLUSTER_ARN"
+          aws eks update-kubeconfig \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER" \
+            --alias "$KUBE_CONTEXT"
+
+      - name: Validate Helm chart
+        run: |
+          set -euo pipefail
+          image_uri="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          helm dependency build "helm-rank/$HELM_CHART"
+          helm lint \
+            "helm-rank/$HELM_CHART" \
+            -f "helm-rank/$HELM_CHART/values-dev.yaml" \
+            --set-string "image=$image_uri"
+          helm template \
+            "$HELM_RELEASE" \
+            "helm-rank/$HELM_CHART" \
+            -f "helm-rank/$HELM_CHART/values-dev.yaml" \
+            -n "$KUBE_NAMESPACE" \
+            --set-string "image=$image_uri" \
+            > /dev/null
+
+      - name: Deploy go-service-boilerplate
+        run: |
+          set -euo pipefail
+          image_uri="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          helm upgrade --install "$HELM_RELEASE" \
+            "helm-rank/$HELM_CHART" \
+            -f "helm-rank/$HELM_CHART/values-dev.yaml" \
+            -n "$KUBE_NAMESPACE" \
+            --set-string "image=$image_uri" \
+            --wait \
+            --timeout 5m

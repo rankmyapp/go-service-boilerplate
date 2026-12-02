@@ -1,75 +1,75 @@
 # Política de Banco de Dados
 
-## Banco em Uso
+## Bancos em Uso
 
 | Banco | Uso Recomendado | Cuidados |
 |---|---|---|
-| MongoDB | Documentos flexíveis, dados semi-estruturados, entidades com campos variáveis | Evitar uso como banco relacional disfarçado; controlar tamanho de documentos e arrays |
+| MongoDB | Banco do template: documentos, dados semi-estruturados | Evitar uso como banco relacional disfarçado; controlar tamanho de documentos e arrays |
+| Redis (módulo opcional `cache-redis`) | Cache read-through com `singleflight` | Nunca como fonte da verdade; sempre com TTL |
 
-MongoDB é o **único** banco em uso neste repositório. Introduzir qualquer outro
-banco (PostgreSQL, Redis, MySQL, SQLite, banco vetorial, storage externo etc.)
-exige justificativa técnica e aprovação humana — ver
-`/ai/standards/restricted-technologies.md`.
+Introduzir outro banco (PostgreSQL, MySQL, SQLite, banco vetorial, storage externo etc.) exige
+justificativa técnica e aprovação humana — ver `/ai/standards/restricted-technologies.md`.
 
 ## MongoDB — Padrões Obrigatórios
 
 ### Driver
-- Usar exclusivamente o driver oficial: `go.mongodb.org/mongo-driver`
-- Nunca construir queries com interpolação de strings (risco de injeção)
-- Usar tipos BSON para todas as operações
+- Somente o driver oficial v2: `go.mongodb.org/mongo-driver/v2`.
+- Filtros com `bson.D`/`bson.M`; nunca montar query a partir de string ou de JSON do cliente sem
+  validação (risco de injeção de operadores).
+
+### Conexões
+- Cada conexão é um **campo tipado** em `MongoConfig` (`cmd/api/config.go`), do tipo
+  `mongodb.Conn`, com `envPrefix` próprio (ex.: `MONGO_PRIMARY_`). Sem mapa dinâmico de conexões.
+- Abrir com `mongodb.Clients.Database(ctx, conn)` no `run.go`; o client é fechado pela
+  `lifecycle.Stack` e pingado no `/readyz`.
+- **Um client por URI**: conexões com o mesmo URI compartilham o client (e o pool); as opções de pool
+  da segunda conexão são ignoradas, com aviso no log.
+- Pool, timeout por operação (`timeoutMS` do driver), read preference e compressão vêm do
+  `mongodb.Conn` — ver os defaults nas tags em `internal/platform/mongodb/mongodb.go`.
 
 ### Contexto
-```go
-// OBRIGATÓRIO — sempre usar ctx com timeout
-ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-defer cancel()
-
-result, err := col.InsertOne(ctx, doc)
-```
+- Toda operação recebe o `ctx` do request. O timeout padrão por operação já vem do client
+  (`MONGO_<NOME>_TIMEOUT`); só crie `context.WithTimeout` quando a operação precisa de prazo
+  diferente.
 
 ### Estrutura do Repositório
-```go
-// Implementação sempre via interface
-type userRepoMongo struct {
-    collection *mongo.Collection
-}
+- Implementação em `internal/<feature>/repository_mongo.go`, satisfazendo a interface declarada no
+  `service.go`. Referência: `internal/user/repository_mongo.go`.
+- Documento `bson` privado ao arquivo, convertido para o model.
 
-func NewUserRepo(db *mongo.Database) repository.UserRepository {
-    return &userRepoMongo{collection: db.Collection("users")}
-}
-```
+### Índices
+- Cada repositório expõe `EnsureIndexes(ctx)`, chamado no wiring durante o startup.
+- Índice nomeado (`SetName`) para todo campo de busca frequente e índice único para unicidade
+  (ex.: email).
+- Toda consulta nova deve ter índice que a suporte; verifique com `explain` em DEV.
 
-### Indexes
-- Criar indexes para campos de busca frequente
-- Criar index único para campos que precisam de unicidade (ex: email)
-- Documentar indexes criados nos comentários do repositório
+### Consultas
+- **Nunca `Find` sem limite**: listagens usam `SetLimit` e paginação.
+- **Paginação keyset**: `_id > último` (ou outro campo indexado e único) + ordenação pelo mesmo
+  campo, pedindo `limit+1` para saber se há próxima página (`pagination.Request.Build`). Sem
+  `skip`/offset.
+- Projeção quando o documento é grande e só parte dos campos é usada.
+- Consultas paralelas com `errgroup` e `SetLimit`.
 
 ### IDs
-- Usar `bson:"_id,omitempty"` para deixar MongoDB gerar o ObjectID
-- Retornar o ID gerado como string para as camadas superiores
-
-## ConnectionManager
-
-O `pkg/db/manager.go` foi desenhado para suportar múltiplas conexões nomeadas
-via `ProviderRegistration`. Hoje, apenas o provider MongoDB está registrado.
-
-Introduzir um novo provider (qualquer banco diferente de MongoDB) exige
-aprovação humana — ver `/ai/standards/restricted-technologies.md`. Após
-aprovação, o procedimento envolve criar o pacote provider em `pkg/db/<tipo>/`,
-registrá-lo no `cmd/api/main.go` via `mgr.RegisterProvider(...)` e definir as
-variáveis de ambiente `DB_<NOME>_KIND`, `DB_<NOME>_URI`, `DB_<NOME>_DATABASE`.
+- `bson:"_id,omitempty"` com `bson.ObjectID`; o repositório devolve o id como string.
+- Id inválido vira erro de domínio (`ErrInvalidID` → 422), não erro interno.
 
 ## Regras de Segurança para Bancos
 
-- URIs de conexão: **somente via variável de ambiente**, nunca hardcoded
-- Usuário de banco: mínimo de privilégios necessários (não usar root/admin em produção)
-- Em produção: TLS/SSL obrigatório nas conexões
-- Não logar URIs de conexão nos logs de startup
-- Produção deve ter proteção contra DROP, TRUNCATE e DELETE sem WHERE
+- URIs somente via variável de ambiente; nunca hardcoded.
+- URIs nunca aparecem em log ou erro: `internal/platform/mongodb` remove URI e senha das mensagens.
+- Usuário de banco com o mínimo de privilégios (não usar root/admin em produção).
+- Em produção: TLS nas conexões.
+- Produção deve ter proteção contra drop e deleções em massa.
+
+## Testes
+
+- Integração com testcontainers (`//go:build integration`), um container por pacote via `TestMain`.
+- Nunca conectar teste a banco real de ambiente nem usar banco em memória como substituto.
 
 ## Proibido sem Aprovação
 
 - Introduzir novo banco não listado acima
 - Usar banco vetorial sem análise de privacidade dos dados indexados
-- Usar banco em memória (SQLite, H2) como substituto de banco real em testes de integração
 - Conectar a banco de produção a partir de ambiente de desenvolvimento

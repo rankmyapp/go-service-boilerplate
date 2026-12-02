@@ -13,7 +13,7 @@ Fluxo para investigação e correção de bugs com agente de IA.
 ### 1. Carregar Contexto
 ```
 Leia antes de iniciar:
-- CLAUDE.md
+- AGENTS.md
 - /ai/context/architecture.md
 - /ai/context/domains.md
 - /ai/state/STATE.template.md
@@ -39,11 +39,19 @@ Investigar na camada correta:
 
 | Sintoma | Onde investigar primeiro |
 |---|---|
-| Status HTTP errado | `internal/handlers/` |
-| Lógica incorreta | `internal/usecase/` |
-| Dado incorreto do banco | `internal/repository/mongo/` |
-| Configuração errada | `config/` |
-| Problema de auth | `internal/middleware/` |
+| Status HTTP ou corpo de erro errado | `internal/<feature>/handler.go`, `errors.go`, `internal/platform/apperr` |
+| Validação de entrada | tags dos DTOs em `handler.go` |
+| Lógica incorreta | `internal/<feature>/service.go` |
+| Dado incorreto do banco | `internal/<feature>/repository_mongo.go` |
+| Paginação | `internal/platform/pagination` + `List` do repositório |
+| Configuração errada / startup falha | `cmd/api/config.go`, struct `Config` do pacote dono, `.env.example` |
+| 401/403 inesperado | `internal/platform/auth` (+ `authv1`/`authv2`), permissões `AUTH_V1_PERMISSIONS_*` |
+| CORS, timeouts, health, logs de request | `internal/platform/httpserver` |
+| Conexão Mongo / readiness | `internal/platform/mongodb`, `cmd/api/run.go` |
+| Falta de trace ou de `trace_id` no log | `internal/platform/telemetry` |
+
+Para reproduzir um teste só: `go test ./internal/<feature>/ -run TestNome`
+(integração: `go test -tags=integration ./internal/<feature>/ -run TestNome`).
 
 ### 5. Planejar a Correção
 
@@ -66,7 +74,7 @@ Regras:
 
 ### 7. Verificar que o Teste Passa
 ```bash
-make test
+go test ./internal/<feature>/ -run TestNome
 ```
 
 O teste escrito no passo 3 deve passar após a correção.
@@ -76,7 +84,8 @@ Registrar em `/ai/state/STATE.md` o teste que falhava, o resultado após a corre
 ### 8. Verificar Regressões
 ```bash
 make test
-make test-integration  # se a correção tocou repositórios
+make test-integration  # se a correção tocou repositórios ou wiring
+make lint
 ```
 
 Todos os testes existentes devem continuar passando.
@@ -92,7 +101,7 @@ Verificar antes do commit:
 ### 10. Commit
 ```bash
 git add <arquivos específicos>
-git commit -m "fix(PROJ-123): descrição clara do que foi corrigido"
+git commit -m "fix(<feature>): descrição clara do que foi corrigido"  # lefthook valida a mensagem
 ```
 
 Mensagem de commit deve explicar **o que foi corrigido e por quê era um bug**.
@@ -116,7 +125,7 @@ Para bugs com impacto em segurança:
 ## Critérios de Conclusão
 
 - [ ] Teste de regressão escrito e passando
-- [ ] `make test` e `make test-integration` passando
+- [ ] `make test`, `make test-integration` e `make lint` passando
 - [ ] Causa raiz documentada no PR
 - [ ] Revisão humana aprovada
 - [ ] Sem logs de debug no código

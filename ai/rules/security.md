@@ -6,124 +6,129 @@
 2. **Nunca logar dados sensíveis**
 3. **Nunca acessar ou copiar arquivos `.env`, credentials ou secrets**
 4. **Menor privilégio**: solicitar apenas o mínimo necessário
+5. **Fail-closed**: na dúvida, negar
 
 ## Autenticação e Autorização
 
-### JWT
-- Secret via variável de ambiente `AUTH_JWT_SECRET` — nunca hardcoded
-- Validar `exp`, `iss` e `aud` quando configurados
-- Token aceito via header `Authorization: Bearer <token>` ou cookie configurável
-- Em falha de validação: retornar 401 sem detalhar o motivo exato
+Código: `internal/platform/auth` (núcleo), `auth/authv1` e `auth/authv2` (resolvers, módulos
+opcionais). Config: `auth.Config`, `authv1.Config` e `.env.example`.
 
-```go
-// CORRETO
-c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+### Modelo
+- Handlers e services só conhecem o `auth.Principal` (`auth.FromContext(ctx)`), nunca token ou
+  headers crus.
+- Cada modelo de auth é um `Resolver`. Os ativos são os listados em `AUTH_RESOLVERS` (padrão:
+  `v2,v1`, tentados nessa ordem). Um resolver devolve `ErrNoCredentials` quando o request não traz
+  credencial do seu tipo; qualquer outro erro vira **401**.
+- Não ramificar regra de negócio por `Principal.AuthVersion` (é só para log).
 
-// ERRADO — expõe detalhes internos
-c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
-```
+### v1 — JWT legado do auth-service
+- Token em `Authorization: Bearer` ou no cookie de `AUTH_V1_COOKIE_NAME`.
+- HS256 (segredo) e/ou RS256 (chave pública); `exp` obrigatório; `iss`/`aud` validados quando
+  configurados. Pelo menos uma chave é obrigatória no startup.
+- Claims: `userId` → `UserSub`, `permissions` → `LegacyPermissionIDs`, `companies` → `CompanyIDs`.
 
-### Permissions Guard
-- Permissões configuradas via env, não hardcoded
-- Retornar 403 em permissão insuficiente, sem listar quais permissões são necessárias
+### v2 — Samurai via Kong
+- O serviço **não valida JWT**: o plugin `gateway-access` do Kong autentica, exige as features da
+  rota e injeta `x-organization-id` (e `x-asset-id` em rotas de asset).
+- Sem `x-organization-id` não há credencial v2. Rota que exige asset usa `auth.RequireAsset(&op)`:
+  sem `x-asset-id` → **403** `asset_required`.
+- **Pré-condição**: só é seguro quando o Kong é o único caminho até o pod. O chart precisa da
+  NetworkPolicy do `README.md`, liberando ingress só do namespace do Kong. Sem ela, qualquer pod do
+  cluster pode forjar os headers.
 
-## Logs Seguros
+### Fail-closed por rota
+- O middleware do `Authorizer` roda em **toda operação Huma**: toda rota exige autenticação, salvo
+  quando marcada com `auth.Public(&op)`.
+- Toda rota de negócio passa por `az.Protect(&op, perms)`. Com v1 ativo, lista de permissões vazia é
+  **erro de startup**: rota nunca fica aberta por esquecimento de variável. Rota registrada sem
+  `Protect` responde **403** para qualquer usuário v1 (não há lista de permissões para checar).
+- Permissões v1 vêm da config da feature (`AUTH_V1_PERMISSIONS_<FEATURE>_<ROTA>`), nunca hardcoded.
+- Usuário v1 sem nenhuma das permissões da rota → **403** `insufficient_permissions`, sem listar quais
+  permissões seriam necessárias.
+- Rotas v2: as features são exigidas pelo Kong (`required_features`), não pelo serviço.
+- Rota Gin fora do Huma (ex.: WebSocket) não passa pelo middleware: precisa aplicar a mesma auth e
+  exige aprovação.
 
-### O que NUNCA logar:
-- Senhas e hashes de senha
-- Tokens JWT (nem os primeiros caracteres)
-- Authorization headers
-- Cookies com sessão
-- Chaves privadas, certificados
-- Dados pessoais sensíveis (CPF, RG, dados financeiros)
-- Query params que contenham credentials
-- Payloads completos de requests sem filtro
+### Sem auth
+- Com `AUTH_ENABLED=false` ou sem resolver ativo, o serviço roda em modo anônimo. Fora de
+  `APP_ENV=local`, isso só sobe com `AUTH_ALLOW_ANONYMOUS=true` explícito (e loga `warn`).
+  Uso aceito: APIs internas e workers sem acesso externo, com aprovação.
 
-### O que é seguro logar:
-- IDs de entidades
-- Request IDs / correlation IDs
-- Status codes
-- Timestamps
-- Nomes de operações
-- Erros de negócio (sem stack trace completo)
-
-```go
-// CORRETO
-slog.Info("user created", "userID", id, "requestID", requestID)
-
-// ERRADO
-slog.Info("request", "headers", c.Request.Header) // expõe Authorization
-slog.Info("user login", "password", req.Password)
-```
+### Respostas de auth
+- 401 sem credencial ou credencial inválida, com código curto no `detail` (`unauthenticated`,
+  `token_expired`, `invalid_token`...). Nunca a mensagem do erro interno.
+- 403 quando autenticado sem permissão.
 
 ## Respostas de Erro HTTP
 
-### Nunca expor:
-- Stack traces
-- Queries MongoDB/SQL
-- Paths de arquivos internos
-- Versões de bibliotecas
-- Detalhes de infraestrutura
-- Nomes de tabelas ou coleções
+- Sempre `apperr.ToHuma(ctx, err)` no handler. Erro sem `Kind` conhecido vira `500` com detalhe
+  genérico, e o erro real vai para o log com `trace_id`.
+- **Nunca** devolver `err.Error()` ao cliente, nem montar `huma.NewError` com mensagem de erro
+  interno.
+- Nunca expor: stack traces, queries, paths internos, versões de libs, nomes de coleções, URIs,
+  detalhes de infraestrutura.
 
 ```go
-// CORRETO — handler
-if err := h.usecase.CreateUser(ctx, &user); err != nil {
-    c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
-    return
+// CORRETO
+if err != nil {
+    return nil, apperr.ToHuma(ctx, err)
 }
 
 // ERRADO — expõe detalhes internos
-c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+return nil, huma.Error500InternalServerError(err.Error())
 ```
 
 ## Validação de Input
 
-- Usar `ShouldBindJSON` — rejeita automaticamente campos inválidos
-- Campos obrigatórios definidos com `binding:"required"` nos structs
-- Sanitizar strings antes de usar em queries (MongoDB Driver já protege de injeção via BSON)
-- Validar IDs antes de passar ao repositório (evitar queries com ID vazio)
+- Toda entrada validada por tags Huma nos DTOs (`minLength`, `maxLength`, `format`, `enum`,
+  `minimum`, `maximum`); limite tamanho de strings e de listas.
+- Ids validados antes do banco (id inválido → erro de domínio `422`).
+- Nome de arquivo vindo do cliente passa por sanitização (ver `export.SafeFileName`).
+- `encoding/json` (Go 1.27) já rejeita UTF-8 inválido e chaves duplicadas.
 
-```go
-// CORRETO
-var user models.User
-if err := c.ShouldBindJSON(&user); err != nil {
-    c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
-    return
-}
-```
+## HTTP
 
-## CORS
+- CORS por lista (`HTTP_CORS_ALLOWED_ORIGINS`); `*` só com `APP_ENV=local` (startup falha fora).
+- `http.CrossOriginProtection` ativo para requests que mudam estado vindos de navegador.
+- `HTTP_TRUSTED_PROXIES` explícito; nunca confiar em `X-Forwarded-For` de qualquer origem.
+- Timeouts do `http.Server` sempre configurados.
+- Porta de debug (`DEBUG_ADDR`) nunca exposta pelo Kong/Ingress.
+- Rate limit fica no Kong.
 
-- Origins permitidas via env `CORS_ALLOWED_ORIGINS`
-- Em produção: nunca usar `*` (wildcard) para origens
-- Configuração em `pkg/web/server.go`
+## Logs Seguros
+
+Ver `/ai/standards/logging-observability.md`. Em resumo: nada de tokens, `Authorization`, cookies,
+senhas, chaves, dados pessoais, payloads completos, query strings ou URIs de banco.
 
 ## Secrets e Variáveis de Ambiente
 
-- Secrets **somente** via variáveis de ambiente
-- `.env` no `.gitignore` — nunca commitar
-- Commitar apenas `.env.example` com valores fictícios
-- Em produção: usar AWS Secrets Manager, Parameter Store ou equivalente aprovado
-- Nunca imprimir o valor de uma variável de ambiente nos logs de startup
+- Secrets **somente** via variáveis de ambiente (em produção: AWS Secrets Manager → chart do
+  `helm-rank`).
+- `.env` só existe local, está no `.gitignore` e **nunca** entra na imagem (`Dockerfile` não copia).
+- `.env.example` só com valores fictícios.
+- Nunca imprimir valor de variável secreta em log.
+
+## Container
+
+- Imagem distroless, usuário `nonroot`, sem shell; não mudar sem aprovação.
 
 ## MongoDB
 
-- Usar sempre o MongoDB Driver oficial com tipos BSON — protegido contra injeção
-- Nunca construir queries com interpolação de strings
-- Usar `context.WithTimeout` em operações longas
-- Não expor URI de conexão nos logs
+- Driver oficial com tipos BSON; nunca montar filtro a partir de string ou JSON do cliente.
+- URI nunca em log ou erro (`internal/platform/mongodb` já redige).
 
-## Dados Sensíveis em Transit
+## Dados Sensíveis em Trânsito
 
-- HTTPS obrigatório em produção (configurado no load balancer/ingress — fora do escopo do boilerplate)
-- Tokens no header, não na query string (evitar aparecimento em logs de proxy)
+- HTTPS obrigatório em produção (no load balancer/ingress).
+- Tokens no header ou cookie, nunca na query string.
 
 ## Ações que Exigem Aprovação Humana
 
-O agente **não pode** realizar as seguintes ações sem aprovação explícita:
-- Remover ou desabilitar autenticação/autorização existente
-- Alterar a validação JWT (algoritmo, campos obrigatórios)
-- Modificar políticas de CORS para aceitar origens não-confiáveis
-- Adicionar endpoint sem proteção de permissão quando `AUTH_ENABLED=true`
+O agente **não pode** realizar sem aprovação explícita:
+- Remover ou desabilitar autenticação/autorização, ou marcar rota com `auth.Public`
+- Ligar `AUTH_ALLOW_ANONYMOUS` em ambiente não local
+- Alterar a validação JWT (algoritmo, claims obrigatórias) ou os resolvers
+- Usar auth v2 sem a NetworkPolicy no chart
+- Modificar CORS, trusted proxies ou `CrossOriginProtection`
+- Criar rota Gin fora do Huma (sem o middleware de auth)
 - Logar qualquer dado pessoal ou sensível

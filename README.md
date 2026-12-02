@@ -1,532 +1,154 @@
-# Go Gin Clean Architecture Boilerplate
+# go-service-boilerplate
 
-Base para APIs em Go usando **Gin**, **Clean Architecture**, **MongoDB** e **Swagger**, com testes unitarios e de integracao via **Testcontainers**.
+Template para novos serviços Go da RankMyApp.
 
----
+- **HTTP:** Gin + [Huma](https://huma.rocks). Validação por tags, OpenAPI 3.1 gerado do código, erros RFC 9457, SSE e streaming.
+- **Banco:** MongoDB com driver v2 e conexões tipadas (um client por cluster).
+- **Observabilidade:** OpenTelemetry (traces, métricas, `trace_id` nos logs slog).
+- **Auth:** v1 (JWT legado do auth-service) e v2 (Samurai via Kong), com rotas fail-closed.
+- **Qualidade:** golangci-lint, lefthook, testcontainers, govulncheck, Sonar, CI/CD.
+- **Go 1.27**, organizado por feature.
 
-## Recursos
+> `internal/user` e `internal/export` são **exemplos** do padrão. Remova o que não for usar (veja "Remover um módulo").
 
-- HTTP API com [Gin](https://github.com/gin-gonic/gin)
-- Clean Architecture pragmatica (Handlers -> Usecases -> Repositories)
-- Suporte a multiplos bancos de dados via ConnectionManager
-- Swagger (OpenAPI) gerado automaticamente a partir de anotacoes
-- Configuracao via `.env` (variaveis de ambiente)
-- CORS configuravel por ambiente
-- Logging estruturado (slog)
-- Testes unitarios com mocks (testify)
-- Testes de integracao com MongoDB real via [Testcontainers](https://github.com/testcontainers/testcontainers-go)
-- Containerizacao com Docker e Docker Compose
-- Graceful shutdown
+## Pré-requisitos
 
----
+Go 1.27, Docker, `make`, `curl` e `git`. As outras ferramentas vêm com o projeto: mockery, lefthook,
+air e govulncheck pela diretiva `tool` do `go.mod`, e o golangci-lint por `make lint-install`.
 
-## Requisitos
-
-- Go 1.25+
-- Docker (para rodar via container e/ou testes de integracao)
-- [swag](https://github.com/swaggo/swag) (para gerar docs do Swagger)
+## Criar um serviço novo
 
 ```bash
-go install github.com/swaggo/swag/cmd/swag@latest
+git clone git@github.com:rankmyapp/go-service-boilerplate.git meu-servico
+cd meu-servico && rm -rf .git && git init
+
+# 1. Troque o caminho do módulo e o nome do serviço em todos os arquivos
+#    (go.mod, imports, Dockerfile, workflows, sonar-project.properties, Makefile)
+grep -rl 'go-service-boilerplate' --exclude-dir=.git . | \
+  xargs sed -i 's#rankmyapp/go-service-boilerplate#rankmyapp/meu-servico#g; s#go-service-boilerplate#meu-servico#g'
+
+# 2. Remova os módulos que não vai usar (tabela abaixo) e confira
+go mod tidy && go build ./... && make test
+
+make lint-install hooks
+cp .env.example .env
+make dev
 ```
 
----
+### Remover um módulo
 
-## Quick Start
+| Módulo | Apague | Ajuste |
+|---|---|---|
+| auth v1 | `internal/platform/auth/authv1/`, `cmd/api/module_authv1.go` | campo `AuthV1` em `cmd/api/config.go`; chamada `authV1Resolver` em `cmd/api/modules.go`; bloco `AUTH_V1_*` do `.env.example`; `v1` de `AUTH_RESOLVERS`; teste `TestRun_V1WithoutSecretFails` |
+| auth v2 | `internal/platform/auth/authv2/`, `cmd/api/module_authv2.go` | chamada `authV2Resolver` em `modules.go`; `v2` de `AUTH_RESOLVERS` |
+| cache Redis | `internal/platform/cache/`, `cmd/api/module_redis.go`, `cmd/api/module_redis_integration_test.go` | campo `Redis` em `config.go`; chamada `connectRedis` em `modules.go`; `REDIS_*` no `.env.example` e nos testes de `cmd/api`; serviço `redis` do `docker-compose.yaml` |
+| exemplo `user` | `internal/user/`, `cmd/api/module_user.go`, `cmd/api/module_user_integration_test.go` | campo `Users` em `config.go`; chamada `registerUsers` em `modules.go` e `checkUsersRoute` no teste de integração; `AUTH_V1_PERMISSIONS_USERS_*`; pacote no `.mockery.yml` |
+| exemplo `export` | `internal/export/`, `cmd/api/module_export.go` | campo `Exports` em `config.go`; chamada `registerExports` em `modules.go`; `AUTH_V1_PERMISSIONS_EXPORTS_*` |
 
-### Rodando localmente
+Depois de remover: `go mod tidy && make lint test`.
+
+## Desenvolvimento
 
 ```bash
-# 1. Clone o repositorio
-git clone https://github.com/user/gin-microservice-boilerplate.git
-cd gin-microservice-boilerplate
-
-# 2. Copie o arquivo de configuracao
-cp .env_example .env
-
-# 3. Suba um MongoDB local (ou ajuste a URI no .env)
-docker run -d -p 27017:27017 mongo:7
-
-# 4. Rode a aplicacao
-make run
+make dev                # infra + API com hot reload (http://localhost:8080/docs)
+make test               # unidade
+make test-integration   # unidade + integração (Docker)
+make lint               # golangci-lint
+make mocks              # gera mocks (.mockery.yml)
+make vuln               # govulncheck
+make help               # todos os alvos
 ```
 
-A API estara disponivel em `http://localhost:8080` e o Swagger em `http://localhost:8080/swagger/index.html`.
+Endpoints úteis: `/docs` (UI do OpenAPI), `/openapi.json`, `/livez`, `/readyz`.
+Com `OTEL_ENABLED=true`, os traces aparecem no Grafana local em http://localhost:3000.
 
-### Rodando via Docker Compose
-
-```bash
-# Sobe a API + MongoDB com um unico comando
-make docker-up
-
-# Para parar
-make docker-down
-```
-
-O Docker Compose cuida de tudo: builda a imagem da API, sobe o MongoDB com healthcheck e conecta os dois.
-
----
-
-## Configuracao
-
-A aplicacao usa variaveis de ambiente carregadas via `.env`. O arquivo `.env_example` serve como referencia:
-
-| Variavel                | Default                       | Descricao                               |
-|-------------------------|-------------------------------|-----------------------------------------|
-| `SERVER_PORT`           | `8080`                        | Porta do servidor                       |
-| `CORS_ALLOWED_ORIGINS`  | vazio                         | Lista de origens separadas por virgula  |
-| `LOG_LEVEL`             | `info`                        | Nivel de log (`debug|info|warn|error`)  |
-| `LOG_FORMAT`            | `json`                        | Formato (`json|text`)                   |
-| `LOG_ADD_SOURCE`        | `false`                       | Inclui arquivo/linha no log             |
-| `AUTH_ENABLED`          | `false`                       | Habilita validacao JWT                  |
-| `AUTH_JWT_SECRET`       | vazio                         | Segredo JWT (obrigatorio se enabled)    |
-| `AUTH_JWT_ISSUER`       | vazio                         | Issuer JWT                              |
-| `AUTH_JWT_AUDIENCE`     | vazio                         | Audience JWT                            |
-| `DB_CONNECTIONS`        | `primary`                     | Nomes das conexoes (CSV)                |
-| `DB_PRIMARY_KIND`       | `mongodb`                     | Tipo do banco                            |
-| `DB_PRIMARY_URI`        | `mongodb://localhost:27017`   | URI de conexao                           |
-| `DB_PRIMARY_DATABASE`   | `appdb`                       | Nome do database                         |
-
-O `.env` esta no `.gitignore` para nao expor credenciais. Sempre commite apenas o `.env_example`.
-
----
-
-## Endpoints da API
-
-Quando `AUTH_ENABLED=true`, todos os endpoints em `/api/v1` exigem JWT e podem retornar **401** se token/permissoes forem invalidos.
-
-| Metodo   | Rota                  | Descricao         |
-|----------|-----------------------|--------------------|
-| `POST`   | `/api/v1/users`       | Criar usuario      |
-| `GET`    | `/api/v1/users`       | Listar todos       |
-| `GET`    | `/api/v1/users/:id`   | Buscar por ID      |
-| `PUT`    | `/api/v1/users/:id`   | Atualizar usuario  |
-| `DELETE` | `/api/v1/users/:id`   | Deletar usuario    |
-| `GET`    | `/swagger/index.html` | Swagger UI         |
-
----
-
-## Comandos (Makefile)
-
-| Comando                | Descricao                                        |
-|------------------------|--------------------------------------------------|
-| `make run`             | Gera swagger e inicia o servidor                 |
-| `make build`           | Compila binario em `bin/api`                     |
-| `make test`            | Roda testes unitarios                            |
-| `make test-integration`| Roda testes de integracao (precisa de Docker)     |
-| `make swagger`         | Regenera documentacao Swagger                    |
-| `make docker-build`    | Builda imagem Docker                             |
-| `make docker-up`       | Sobe API + MongoDB via Docker Compose            |
-| `make docker-down`     | Para os containers                               |
-| `make clean`           | Remove binarios                                  |
-
----
-
-## Estrutura de Pastas
+## Estrutura
 
 ```
-.
-├── cmd/
-│   └── api/
-│       └── main.go                    # Entry point e wiring de dependencias
-├── config/
-│   └── config.go                      # Carrega configuracao do .env
-├── docs/                              # Swagger gerado (docs.go, swagger.json, swagger.yaml)
-├── internal/
-│   ├── handlers/
-│   │   ├── user_handler.go            # Handlers HTTP (traduz HTTP <-> DTO)
-│   │   └── user_handler_test.go       # Testes unitarios dos handlers
-│   ├── usecase/
-│   │   ├── user_usecase.go            # Regras de negocio
-│   │   └── user_usecase_test.go       # Testes unitarios dos usecases
-│   └── repository/
-│       ├── user_repository.go         # Interface do repositorio (contrato)
-│       └── mongo/
-│           ├── user_repo_mongo.go     # Implementacao MongoDB
-│           └── user_repo_mongo_it_test.go  # Testes de integracao
-├── models/
-│   └── user.go                        # Entidades de dominio
-├── pkg/
-│   ├── db/
-│   │   ├── manager.go                 # ConnectionManager generico (multi-db)
-│   │   └── mongo/
-│   │       └── provider.go            # Provider MongoDB
-│   └── web/
-│       └── server.go                  # Setup do Gin + Swagger
-├── .env_example                       # Exemplo de variaveis de ambiente
-├── .gitignore
-├── .dockerignore
-├── Dockerfile                         # Multi-stage build
-├── docker-compose.yaml                # API + MongoDB
-├── Makefile
-├── go.mod
-└── go.sum
+cmd/api/            wiring explícito (run.go), Config raiz (config.go), um arquivo por módulo opcional
+internal/platform/  núcleo reutilizável; nunca importa features
+internal/<feature>/ model.go · errors.go · service.go · repository_mongo.go · handler.go · testes
 ```
 
-### O que cada camada faz
+### Adicionar uma feature
 
-| Camada                  | Pasta                      | Responsabilidade                                      |
-|-------------------------|----------------------------|-------------------------------------------------------|
-| **Entry Point**         | `cmd/api/`                 | Inicializa a aplicacao, faz o wiring de dependencias   |
-| **Config**              | `config/`                  | Carrega variaveis de ambiente                          |
-| **Handlers**            | `internal/handlers/`       | Traduz HTTP para chamadas de usecase, sem regra de negocio |
-| **Usecases**            | `internal/usecase/`        | Contem a logica de negocio, orquestra repositorios     |
-| **Repository Interface**| `internal/repository/`     | Define contratos (interfaces) de acesso a dados        |
-| **Repository Impl**     | `internal/repository/mongo/`| Implementacao concreta para MongoDB                  |
-| **Models**              | `models/`                  | Entidades de dominio, compartilhadas entre camadas     |
-| **DB Manager**          | `pkg/db/`                  | Gerencia conexoes com multiplos bancos                 |
-| **DB Provider**         | `pkg/db/mongo/`            | Abre/fecha conexao com MongoDB                         |
-| **Web**                 | `pkg/web/`                 | Configura o Gin e Swagger                              |
+1. Copie a anatomia de `internal/user`:
+   - **model** sem tags;
+   - **erros** com `apperr`;
+   - **service** declarando a interface `Repository` que usa;
+   - **repositório Mongo** com documento bson próprio e `EnsureIndexes`;
+   - **handler** com `huma.Register` passando por `az.Protect`.
+2. Adicione a interface ao `.mockery.yml` e rode `make mocks`.
+3. Crie `cmd/api/module_<feature>.go` com a função de registro e chame-a em `registerModules`.
+4. Se a feature tem permissões v1, adicione o bloco de config e as variáveis no `.env.example`.
 
----
+### Adicionar outro banco ou conexão
 
-## Arquitetura
-
-```
-Request HTTP
-    │
-    ▼
-┌──────────┐     ┌──────────┐     ┌──────────────┐     ┌─────────┐
-│  Handler  │────>│  Usecase │────>│  Repository   │────>│ MongoDB │
-│  (Gin)    │     │ (Logica) │     │  (Interface)  │     │         │
-└──────────┘     └──────────┘     └──────────────┘     └─────────┘
-```
-
-**Regra de dependencia:** cada camada so conhece a camada imediatamente abaixo, e sempre via interface. O Handler nao sabe qual banco existe. O Usecase nao sabe que usa Gin.
-
----
-
-## Testes
-
-### Testes Unitarios
-
-Rodam sem banco de dados real. Cada camada testa de forma isolada usando mocks (testify/mock).
-
-```bash
-make test
-```
-
-**O que e testado:**
-- **Usecases** (`internal/usecase/user_usecase_test.go`): mock do repositorio, valida logica de negocio
-- **Handlers** (`internal/handlers/user_handler_test.go`): mock do usecase, valida status codes e respostas HTTP usando `httptest.NewRecorder`
-
-**Padrao de cada teste:**
-1. Cria um mock da dependencia
-2. Injeta no componente via construtor
-3. Configura expectativas: `mock.On("Method", args).Return(values)`
-4. Executa a chamada
-5. Valida com `assert` e `mock.AssertExpectations`
-
-### Testes de Integracao
-
-Usam Testcontainers para subir um MongoDB real dentro do Docker, por demanda. Nao precisam de `docker-compose` -- basta ter o Docker rodando.
-
-```bash
-make test-integration
-```
-
-**O que e testado:**
-- **Repositorios MongoDB** (`internal/repository/mongo/user_repo_mongo_it_test.go`): CRUD real contra um container MongoDB
-
-Os testes de integracao usam a build tag `//go:build integration`, por isso **nao rodam** com `go test ./...` (apenas unitarios). Para roda-los, use `-tags=integration`.
-
----
-
-## Como usar este boilerplate em outro projeto
-
-### 1. Clone e renomeie o modulo
-
-```bash
-git clone https://github.com/user/gin-microservice-boilerplate.git meu-servico
-cd meu-servico
-rm -rf .git
-git init
-```
-
-Altere o module path no `go.mod`:
-
-```
-module github.com/sua-org/meu-servico
-```
-
-Depois faca um find-and-replace em todos os arquivos `.go`:
-
-```bash
-# Linux/Mac
-grep -rl "github.com/user/gin-microservice-boilerplate" --include="*.go" | xargs sed -i 's|github.com/user/gin-microservice-boilerplate|github.com/sua-org/meu-servico|g'
-
-# Windows (PowerShell)
-Get-ChildItem -Recurse -Filter *.go | ForEach-Object { (Get-Content $_.FullName) -replace 'github.com/user/gin-microservice-boilerplate','github.com/sua-org/meu-servico' | Set-Content $_.FullName }
-```
-
-### 2. Configure o `.env`
-
-```bash
-cp .env_example .env
-# edite o .env com suas credenciais
-```
-
-### 3. Rode
-
-```bash
-make run
-# ou via Docker
-make docker-up
-```
-
----
-
-## Como adicionar novas features
-
-### Adicionar uma nova entidade (ex: `Product`)
-
-Siga estes passos na ordem. A ideia e ir da camada mais interna para a mais externa.
-
-#### 1. Criar o model
+Declare um campo novo em `MongoConfig` (`cmd/api/config.go`):
 
 ```go
-// models/product.go
-package models
-
-type Product struct {
-    ID    string  `json:"id" bson:"_id,omitempty"`
-    Name  string  `json:"name" bson:"name"`
-    Price float64 `json:"price" bson:"price"`
-}
+Analytics mongodb.Conn `envPrefix:"MONGO_ANALYTICS_"`
 ```
 
-#### 2. Criar a interface do repositorio
+Abra com `clients.Database(ctx, cfg.Mongo.Analytics)` no `run.go`. Conexões com o mesmo URI
+compartilham o client e o pool. Para outro tipo de banco, crie um pacote irmão em `internal/platform/`
+com a mesma forma: connect, closer no `lifecycle` e check no `/readyz`.
 
-```go
-// internal/repository/product_repository.go
-package repository
+## Autenticação
 
-import (
-    "context"
-    "github.com/sua-org/meu-servico/models"
-)
+- **Toda rota Huma é autenticada.** Uma rota pública precisa de `auth.Public(&op)`.
+- **v1:** `az.Protect(&op, ids)` exige a lista de permissões quando o v1 está ativo. Sem a variável
+  `AUTH_V1_PERMISSIONS_*`, o serviço não sobe. Sem permissão a resposta é 403; sem credencial, 401.
+- **v2:** o Kong autentica e checa as features. O serviço só lê os headers. Use
+  `auth.RequireAsset(&op)` em rotas de asset.
+- **Sem auth fora do ambiente local:** exige `AUTH_ALLOW_ANONYMOUS=true` de forma explícita. Use só
+  para APIs internas e workers.
 
-type ProductRepository interface {
-    Create(ctx context.Context, product *models.Product) (string, error)
-    GetByID(ctx context.Context, id string) (*models.Product, error)
-    GetAll(ctx context.Context) ([]*models.Product, error)
-}
+> **Pré-condições do v2** (o serviço confia nos headers `x-organization-id` e `x-asset-id`):
+>
+> 1. **Toda rota do Kong que chega ao serviço precisa remover esses headers vindos do cliente**,
+>    inclusive as rotas do host legado (v1). Hoje só o plugin do host SSO faz isso. Numa rota legada
+>    sem `request-transformer` com `remove.headers: [x-organization-id, x-asset-id]`, qualquer
+>    cliente consegue se passar por um usuário v2 de qualquer organização. Se o serviço não for
+>    exposto no host legado, use `AUTH_RESOLVERS=v2`.
+> 2. **O Kong precisa ser o único caminho até o pod.** Aplique uma NetworkPolicy no chart (`helm-rank`):
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: meu-servico-only-kong
+spec:
+  podSelector:
+    matchLabels:
+      app: meu-servico
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kong   # namespace do Kong no cluster
+      ports:
+        - port: 8080
 ```
 
-#### 3. Criar a implementacao MongoDB
+## Deploy e operação
 
-```go
-// internal/repository/mongo/product_repo_mongo.go
-package mongo
+- **Probes do chart:** `livenessProbe` em `/livez` e `readinessProbe` em `/readyz`. O `/health` é
+  um alias de `/livez`, mantido para os charts antigos.
+- **Memória:** defina `GOMEMLIMIT` com cerca de 90% do limite do pod (via env no chart). O
+  GOMAXPROCS já respeita o limite de CPU do container (Go 1.25+).
+- **Imagem:** distroless, roda como non-root e não contém `.env`. A versão vem de
+  `--build-arg SERVICE_VERSION=<sha>` e aparece como `service.version` nos traces.
+- **Debug:** com `DEBUG_ADDR=127.0.0.1:6060`, ficam disponíveis `pprof` (`/debug/pprof/`) e o
+  flight recorder (`/debug/flight`) numa porta interna. Nunca exponha essa porta no Kong.
+- **PGO:** colete um profile de produção e salve como `cmd/api/default.pgo`. O `go build` passa a
+  usar o profile sozinho, o que costuma economizar alguns % de CPU.
 
-import (
-    "go.mongodb.org/mongo-driver/mongo"
-    "github.com/sua-org/meu-servico/internal/repository"
-)
+  ```bash
+  curl -o cmd/api/default.pgo "http://localhost:6060/debug/pprof/profile?seconds=30"
+  ```
 
-type productRepoMongo struct {
-    collection *mongo.Collection
-}
+## Documentação para agentes
 
-func NewProductRepo(db *mongo.Database) repository.ProductRepository {
-    return &productRepoMongo{collection: db.Collection("products")}
-}
-
-// Implemente os metodos da interface...
-```
-
-#### 4. Criar o usecase
-
-```go
-// internal/usecase/product_usecase.go
-package usecase
-
-import "github.com/sua-org/meu-servico/internal/repository"
-
-type ProductUsecase interface {
-    // defina os metodos
-}
-
-type productUsecase struct {
-    productRepo repository.ProductRepository
-}
-
-func NewProductUsecase(repo repository.ProductRepository) ProductUsecase {
-    return &productUsecase{productRepo: repo}
-}
-```
-
-#### 5. Criar o handler
-
-```go
-// internal/handlers/product_handler.go
-package handlers
-
-import (
-    "github.com/gin-gonic/gin"
-    "github.com/sua-org/meu-servico/internal/usecase"
-)
-
-type ProductHandler struct {
-    usecase usecase.ProductUsecase
-}
-
-func NewProductHandler(uc usecase.ProductUsecase) *ProductHandler {
-    return &ProductHandler{usecase: uc}
-}
-
-func (h *ProductHandler) RegisterRoutes(rg *gin.RouterGroup) {
-    products := rg.Group("/products")
-    {
-        products.POST("", h.CreateProduct)
-        products.GET("", h.GetAllProducts)
-        products.GET("/:id", h.GetProductByID)
-    }
-}
-
-// Implemente os handler methods com anotacoes Swagger...
-```
-
-#### 6. Fazer o wiring no main.go
-
-Adicione as linhas de wiring junto das existentes em `cmd/api/main.go`:
-
-```go
-productRepo := repoMongo.NewProductRepo(primaryDB)
-productUC := usecase.NewProductUsecase(productRepo)
-productHandler := handlers.NewProductHandler(productUC)
-productHandler.RegisterRoutes(api)
-```
-
-#### 7. Regenerar o Swagger
-
-```bash
-make swagger
-```
-
-#### 8. Criar os testes
-
-- Teste unitario do usecase com mock do repositorio
-- Teste unitario do handler com mock do usecase
-- Teste de integracao do repositorio com `//go:build integration`
-
----
-
-### Adicionar um novo banco de dados (ex: PostgreSQL)
-
-O ConnectionManager suporta multiplos providers. Para adicionar Postgres:
-
-#### 1. Criar o provider
-
-```go
-// pkg/db/postgres/provider.go
-package postgres
-
-import (
-    "context"
-    "database/sql"
-    _ "github.com/lib/pq"
-    "github.com/sua-org/meu-servico/pkg/db"
-)
-
-func Registration() db.ProviderRegistration {
-    return db.ProviderRegistration{
-        Open:  openPostgres,
-        Close: closePostgres,
-    }
-}
-
-func openPostgres(ctx context.Context, cfg map[string]string) (interface{}, error) {
-    conn, err := sql.Open("postgres", cfg["uri"])
-    if err != nil {
-        return nil, err
-    }
-    return conn, conn.Ping()
-}
-
-func closePostgres(ctx context.Context, conn interface{}) error {
-    return conn.(*sql.DB).Close()
-}
-```
-
-#### 2. Registrar no main.go
-
-```go
-import dbPostgres "github.com/sua-org/meu-servico/pkg/db/postgres"
-
-mgr.RegisterProvider("postgres", dbPostgres.Registration())
-```
-
-#### 3. Adicionar ao .env
-
-```env
-DB_CONNECTIONS=primary,analytics
-
-DB_ANALYTICS_KIND=postgres
-DB_ANALYTICS_URI=postgres://user:pass@localhost:5432/analytics?sslmode=disable
-DB_ANALYTICS_DATABASE=analytics
-```
-
-#### 4. Adicionar ao config.go
-
-Nao e necessario alterar `config.go`. O boilerplate usa `DB_CONNECTIONS` para carregar qualquer conexao definida.
-
----
-
-### Adicionar middleware (ex: CORS, Auth)
-
-Middlewares sao adicionados no `pkg/web/server.go` ou diretamente em `main.go`:
-
-```go
-// pkg/web/server.go - middleware global
-// O CORS ja vem configurado via env em pkg/web/server.go.
-
-// cmd/api/main.go - middleware por grupo
-api := router.Group("/api/v1")
-api.Use(authMiddleware())
-```
-
----
-
-## Conceitos Chave
-
-### Clean Architecture
-
-O codigo e organizado em camadas concentricas. A regra fundamental: **dependencias apontam para dentro**.
-
-- **Models** (centro): entidades puras, sem dependencia de framework
-- **Repository interface**: contrato de acesso a dados
-- **Usecase**: regras de negocio, depende apenas de interfaces
-- **Handler**: traduz HTTP, depende do usecase via interface
-- **Infra** (pkg): implementacoes concretas (MongoDB, Gin, etc.)
-
-Beneficio: trocar o banco de MongoDB para Postgres so requer uma nova implementacao em `internal/repository/postgres/` -- nenhuma outra camada muda.
-
-### ConnectionManager
-
-Gerencia multiplas conexoes de banco nomeadas (`primary`, `analytics`, etc.). Cada tipo de banco registra um provider (open/close). Thread-safe via `sync.RWMutex`.
-
-### Inversao de Dependencia
-
-Toda comunicacao entre camadas usa interfaces. Isso permite:
-- Testes unitarios com mocks (sem banco real)
-- Trocar implementacoes sem afetar a logica de negocio
-- Wiring explicito no `main.go` (sem framework de DI)
-
-### Build Tags para Testes
-
-- `go test ./...` roda apenas testes unitarios (rapidos, sem Docker)
-- `go test -tags=integration ./...` roda testes de integracao (Testcontainers sobe MongoDB automaticamente)
-
----
-
-## Stack
-
-| Tecnologia                  | Uso                            |
-|-----------------------------|--------------------------------|
-| [Gin](https://github.com/gin-gonic/gin) | HTTP framework      |
-| [MongoDB Driver](https://go.mongodb.org/mongo-driver) | Acesso ao MongoDB |
-| [swaggo/swag](https://github.com/swaggo/swag) | Geracao de Swagger  |
-| [godotenv](https://github.com/joho/godotenv) | Carrega `.env`      |
-| [testify](https://github.com/stretchr/testify) | Asserts e mocks    |
-| [Testcontainers](https://github.com/testcontainers/testcontainers-go) | Testes de integracao |
+`AGENTS.md` (o `CLAUDE.md` aponta para ele) e a pasta `ai/`.
