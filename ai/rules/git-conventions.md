@@ -40,7 +40,7 @@ Opcional, entre parênteses — indica a **feature ou pacote** afetado. Use os n
 
 - Features: nome da pasta em `internal/` (ex.: `user`, `export`)
 - Núcleo: nome do pacote em `internal/platform/` (ex.: `auth`, `httpserver`, `mongodb`, `telemetry`)
-- Wiring/entrypoint: `api`; setup: `setup`
+- Wiring/entrypoint: `api`
 - Dependências: `deps`
 
 Exemplos: `feat(user):`, `fix(mongodb):`, `refactor(auth):`.

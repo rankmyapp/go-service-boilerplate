@@ -10,8 +10,6 @@ structname: '{{.Mock}}{{.InterfaceName}}'
 pkgname: '{{.SrcPackageName}}'
 template: testify
 packages:
-  # setup:begin example-user
   github.com/rankmyapp/go-service-boilerplate/internal/user:
     interfaces:
       Repository: {}
-  # setup:end example-user

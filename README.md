@@ -9,45 +9,44 @@ Template para novos serviços Go da RankMyApp.
 - **Qualidade:** golangci-lint, lefthook, testcontainers, govulncheck, Sonar, CI/CD.
 - **Go 1.27**, organizado por feature.
 
-> `internal/user` e `internal/export` são **exemplos** do padrão. O setup remove o que você não quiser.
+> `internal/user` e `internal/export` são **exemplos** do padrão. Remova o que não for usar (veja "Remover um módulo").
 
 ## Pré-requisitos
 
 Go 1.27, Docker, `make`, `curl` e `git`. As outras ferramentas vêm com o projeto: mockery, lefthook,
 air e govulncheck pela diretiva `tool` do `go.mod`, e o golangci-lint por `make lint-install`.
 
-<!-- setup:begin setup -->
 ## Criar um serviço novo
 
 ```bash
 git clone git@github.com:rankmyapp/go-service-boilerplate.git meu-servico
 cd meu-servico && rm -rf .git && git init
-go run ./cmd/setup        # pergunta o módulo Go, o nome e quais módulos manter
+
+# 1. Troque o caminho do módulo e o nome do serviço em todos os arquivos
+#    (go.mod, imports, Dockerfile, workflows, sonar-project.properties, Makefile)
+grep -rl 'go-service-boilerplate' --exclude-dir=.git . | \
+  xargs sed -i 's#rankmyapp/go-service-boilerplate#rankmyapp/meu-servico#g; s#go-service-boilerplate#meu-servico#g'
+
+# 2. Remova os módulos que não vai usar (tabela abaixo) e confira
+go mod tidy && go build ./... && make test
+
 make lint-install hooks
 cp .env.example .env
-make dev                  # Mongo/Redis/Grafana no compose + API com hot reload
+make dev
 ```
 
-Modo não interativo:
+### Remover um módulo
 
-```bash
-go run ./cmd/setup -module github.com/rankmyapp/meu-servico -keep auth-v1,auth-v2,example-user -yes
-```
+| Módulo | Apague | Ajuste |
+|---|---|---|
+| auth v1 | `internal/platform/auth/authv1/`, `cmd/api/module_authv1.go` | campo `AuthV1` em `cmd/api/config.go`; chamada `authV1Resolver` em `cmd/api/modules.go`; bloco `AUTH_V1_*` do `.env.example`; `v1` de `AUTH_RESOLVERS`; teste `TestRun_V1WithoutSecretFails` |
+| auth v2 | `internal/platform/auth/authv2/`, `cmd/api/module_authv2.go` | chamada `authV2Resolver` em `modules.go`; `v2` de `AUTH_RESOLVERS` |
+| cache Redis | `internal/platform/cache/`, `cmd/api/module_redis.go`, `cmd/api/module_redis_integration_test.go` | campo `Redis` em `config.go`; chamada `connectRedis` em `modules.go`; `REDIS_*` no `.env.example` e nos testes de `cmd/api`; serviço `redis` do `docker-compose.yaml` |
+| exemplo `user` | `internal/user/`, `cmd/api/module_user.go`, `cmd/api/module_user_integration_test.go` | campo `Users` em `config.go`; chamada `registerUsers` em `modules.go` e `checkUsersRoute` no teste de integração; `AUTH_V1_PERMISSIONS_USERS_*`; pacote no `.mockery.yml` |
+| exemplo `export` | `internal/export/`, `cmd/api/module_export.go` | campo `Exports` em `config.go`; chamada `registerExports` em `modules.go`; `AUTH_V1_PERMISSIONS_EXPORTS_*` |
 
-O setup troca o caminho do módulo e o nome do serviço em todos os arquivos (Dockerfile, workflows,
-Sonar). Também remove o código, a configuração, as variáveis e os passos de CI dos módulos que você
-não manteve. Depois roda `go mod tidy`, `go fmt`, `go build`, `go vet` e `go test`. Se tudo passar,
-ele apaga a si mesmo. Se algo falhar, ele se mantém para você corrigir e rodar de novo.
+Depois de remover: `go mod tidy && make lint test`.
 
-| Módulo | O que traz |
-|---|---|
-| `auth-v1` | Resolver do JWT legado (HS256/RS256, cookie, token gzip/base64) |
-| `auth-v2` | Resolver dos headers do Kong `gateway-access` (`x-organization-id`, `x-asset-id`) |
-| `cache-redis` | Cliente Redis com OTEL e `Cache[T]` read-through com singleflight |
-| `example-user` | Exemplo de CRUD com validação, paginação por cursor e repositório Mongo |
-| `example-export` | Exemplo de export CSV/PDF/JPEG com streaming e uma demo de SSE |
-
-<!-- setup:end setup -->
 ## Desenvolvimento
 
 ```bash

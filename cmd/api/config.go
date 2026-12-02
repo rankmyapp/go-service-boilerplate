@@ -15,25 +15,17 @@ import (
 // See .env.example for every variable. Optional modules declare their config
 // type in their own module_*.go file.
 type Config struct {
-	App   config.App
-	Log   telemetry.LogConfig
-	OTEL  telemetry.OTELConfig
-	HTTP  httpserver.Config
-	Debug debug.Config
-	Mongo MongoConfig
-	Auth  auth.Config
-	// setup:begin auth-v1
-	AuthV1 authV1Config
-	// setup:end auth-v1
-	// setup:begin cache-redis
-	Redis redisConfig
-	// setup:end cache-redis
-	// setup:begin example-user
-	Users usersConfig
-	// setup:end example-user
-	// setup:begin example-export
+	App     config.App
+	Log     telemetry.LogConfig
+	OTEL    telemetry.OTELConfig
+	HTTP    httpserver.Config
+	Debug   debug.Config
+	Mongo   MongoConfig
+	Auth    auth.Config
+	AuthV1  authV1Config
+	Redis   redisConfig
+	Users   usersConfig
 	Exports exportsConfig
-	// setup:end example-export
 }
 
 // MongoConfig declares one field per database connection. Connections with

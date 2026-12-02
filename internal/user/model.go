@@ -1,7 +1,7 @@
 // Package user is an EXAMPLE feature (module "example-user"). It shows the
 // layout every feature follows: model, errors, service (business rules and
 // the Repository interface it needs), a Mongo repository and Huma handlers.
-// Remove it with the setup command when it is not needed.
+// Remove it when it is not needed (see README, "Remover um módulo").
 package user
 
 import "time"

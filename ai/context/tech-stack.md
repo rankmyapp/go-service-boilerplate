@@ -38,7 +38,7 @@ Fonte da verdade das versões: `go.mod` (libs e ferramentas da diretiva `tool`),
 |---|---|
 | Imagem (multi-stage, distroless nonroot, sem `.env`) | `Dockerfile` |
 | Infra local (Mongo, Redis opcional, Grafana LGTM) | `docker-compose.yaml` |
-| CI (lint, testes, integração, govulncheck, matriz do setup) | `.github/workflows/ci.yaml` |
+| CI (lint, testes, integração, govulncheck) | `.github/workflows/ci.yaml` |
 | CD (ECR, tag = SHA) | `.github/workflows/cd-dev.yaml`, `.github/workflows/cd-prd.yaml` |
 | Sonar | `.github/workflows/sonarqube.yaml`, `sonar-project.properties` |
 | Atualização de dependências | `renovate.json` |

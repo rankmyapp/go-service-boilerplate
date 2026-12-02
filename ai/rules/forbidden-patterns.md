@@ -125,19 +125,11 @@ if err := az.Protect(&op, perms.Create); err != nil {
 huma.Register(api, op, handler)
 ```
 
-<!-- setup:begin setup -->
-### Marcadores do setup dentro de bloco de import
-```go
-// PROIBIDO — gci/goimports reordenam e quebram os marcadores
-import (
-    // setup:begin cache-redis
     rediscache "github.com/rankmyapp/go-service-boilerplate/internal/platform/cache/redis"
-    // setup:end cache-redis
 )
 ```
 O código de módulo opcional fica em `cmd/api/module_<nome>.go`; marcadores só em campos e chamadas.
 
-<!-- setup:end setup -->
 ## Testes
 
 ### Teste de integração sem build tag

@@ -72,22 +72,6 @@ middleware de auth → módulos → `srv.Run`.
 - `registerModules` (em `modules.go`) chama `register<Feature>` de cada `module_<nome>.go`, que cria
   repositório, chama `EnsureIndexes`, cria o service e registra as rotas.
 
-<!-- setup:begin setup -->
-## Módulos Opcionais e Setup
-
-O setup conhece os módulos `auth-v1`, `auth-v2`, `cache-redis`, `example-user` e `example-export`.
-Cada um ocupa:
-
-- um arquivo `cmd/api/module_<nome>.go` (e, se houver, `module_<nome>_integration_test.go`);
-- blocos entre `// setup:begin <módulo>` e `// setup:end <módulo>` em `config.go`, `modules.go`,
-  `.mockery.yml`, `docker-compose.yaml`, `.env.example` e workflows;
-- a pasta do pacote.
-
-Ao remover um módulo, o setup apaga essas partes e roda `go mod tidy`, `go fmt`, `go vet`,
-`go build` e `go test`. O CI do template roda o setup com várias combinações para garantir que
-remover módulo não quebra o projeto.
-
-<!-- setup:end setup -->
 ## Vários Bancos
 
 Cada conexão é um campo tipado em `MongoConfig` (`cmd/api/config.go`), com prefixo próprio de

@@ -49,12 +49,6 @@ linters:
           - bodyclose
           - funlen
           - lll
-      # setup:begin setup
-      # cmd/setup is a one-off developer tool that reads/writes repo files and runs `go`.
-      - path: cmd/setup/
-        linters:
-          - gosec
-      # setup:end setup
 
 formatters:
   enable:

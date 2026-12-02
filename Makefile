@@ -67,8 +67,3 @@ docker-up: ## Start infra containers
 docker-down: ## Stop infra containers
 	docker compose down
 
-# setup:begin setup
-.PHONY: setup
-setup: ## Turn the boilerplate into a new service (runs once, then removes itself)
-	go run ./cmd/setup
-# setup:end setup

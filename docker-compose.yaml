@@ -12,7 +12,6 @@ services:
       timeout: 5s
       retries: 10
 
-  # setup:begin cache-redis
   redis:
     image: redis:7-alpine
     ports:
@@ -22,7 +21,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-  # setup:end cache-redis
 
   # Grafana + OTEL collector + Tempo/Loki/Prometheus in one container.
   # UI: http://localhost:3000 — set OTEL_ENABLED=true to send traces.

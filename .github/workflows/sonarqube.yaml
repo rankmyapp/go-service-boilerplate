@@ -15,9 +15,7 @@ concurrency:
 
 jobs:
   test:
-    # setup:begin setup
     if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
-    # setup:end setup
     uses: rankmyapp/ci-workflows/.github/workflows/test-go.yml@master
     with:
       packages: ./...

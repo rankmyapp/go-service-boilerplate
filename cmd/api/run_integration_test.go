@@ -40,9 +40,7 @@ func TestRun_ServesAndShutsDown(t *testing.T) {
 		"MONGO_PRIMARY_URI=" + uri,
 		"MONGO_PRIMARY_DATABASE=itest",
 	}
-	// setup:begin cache-redis
 	env = append(env, redisTestEnv(t)...)
-	// setup:end cache-redis
 
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
@@ -58,9 +56,7 @@ func TestRun_ServesAndShutsDown(t *testing.T) {
 		return resp.StatusCode == http.StatusOK
 	}, 15*time.Second, 100*time.Millisecond)
 
-	// setup:begin example-user
 	checkUsersRoute(t, base)
-	// setup:end example-user
 
 	cancel()
 	select {

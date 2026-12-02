@@ -42,7 +42,7 @@ func New(cfg Config, env config.Env, logger *slog.Logger, available ...Resolver)
 			i := slices.IndexFunc(available, func(r Resolver) bool { return r.Name() == name })
 			if i < 0 {
 				if name == VersionV1 || name == VersionV2 {
-					continue // module removed by setup or not wired
+					continue // module removed or not wired
 				}
 				return nil, fmt.Errorf("auth: unknown resolver %q in AUTH_RESOLVERS", name)
 			}

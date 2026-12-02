@@ -15,9 +15,7 @@ env:
 
 jobs:
   build:
-    # setup:begin setup
     if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
-    # setup:end setup
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -56,9 +54,7 @@ jobs:
           echo "✅ Build completed: ${REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
 
   deploy:
-    # setup:begin setup
     if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
-    # setup:end setup
     name: Deploy to Production
     runs-on: ubuntu-latest
     timeout-minutes: 10
