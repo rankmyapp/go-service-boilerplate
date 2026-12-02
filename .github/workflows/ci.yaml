@@ -1,0 +1,89 @@
+name: CI
+
+"on":
+  push:
+    branches: [develop, master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Read golangci-lint version from Makefile
+        id: golangci
+        run: echo "version=$(sed -n 's/^GOLANGCI_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: ${{ steps.golangci.outputs.version }}
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Unit tests
+        run: go test -race ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Integration tests (testcontainers)
+        run: go test -race -tags=integration ./...
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go tool govulncheck ./...
+
+  # setup:begin setup
+  # Boilerplate repo only: the setup command must produce a valid project for
+  # every module combination (build, vet, tests, lint, no template leftovers).
+  setup-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        keep:
+          - auth-v1,auth-v2,cache-redis,example-user,example-export
+          - ""
+          - auth-v1
+          - auth-v2,example-user
+          - example-export
+          - cache-redis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run setup
+        run: go run ./cmd/setup -module github.com/acme/svc -keep "${{ matrix.keep }}" -yes
+      - name: No template leftovers
+        run: |
+          if grep -rlE 'go-service-boilerplate|setup:(begin|end)' --exclude-dir=.git .; then
+            echo "template leftovers found"; exit 1
+          fi
+      - name: Lint the generated project
+        run: make lint
+  # setup:end setup

@@ -61,3 +61,15 @@ func TestStripMarkers_OtherPrefixIgnored(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, src, string(got))
 }
+
+// The "setup" block must survive the module pass untouched, so the final pass can remove it.
+func TestStripMarkers_SetupBlockSurvivesModulePass(t *testing.T) {
+	src := "a\n# setup:begin setup\nb\n# setup:end setup\n"
+	got, err := stripMarkers([]byte(src), map[string]bool{"auth-v1": true}, "#")
+	require.NoError(t, err)
+	assert.Equal(t, src, string(got))
+
+	got, err = stripMarkers(got, map[string]bool{setupModule: true}, "#")
+	require.NoError(t, err)
+	assert.Equal(t, "a\n", string(got))
+}

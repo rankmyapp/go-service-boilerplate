@@ -1,0 +1,29 @@
+name: Sonarqube
+
+"on":
+  push:
+    branches: [master, main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # setup:begin setup
+    if: github.repository != 'rankmyapp/go-service-boilerplate' # skip on the template repository itself
+    # setup:end setup
+    uses: rankmyapp/ci-workflows/.github/workflows/test-go.yml@master
+    with:
+      packages: ./...
+      coverpkg: ./internal/...
+  sonar:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    uses: rankmyapp/ci-workflows/.github/workflows/sonarqube.yml@master
+    secrets: inherit
