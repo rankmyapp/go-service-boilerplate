@@ -37,9 +37,12 @@ func TestRun_AuthDisabledInPrdNeedsFlag(t *testing.T) {
 	assert.Contains(t, err.Error(), "AUTH_ALLOW_ANONYMOUS")
 }
 
+// setup:begin auth-v1
 func TestRun_V1WithoutSecretFails(t *testing.T) {
 	env := append([]string{"APP_ENV=dev", "AUTH_RESOLVERS=v1"}, unreachableMongo...)
 	err := run(t.Context(), env, io.Discard)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "AUTH_V1_JWT_SECRET")
 }
+
+// setup:end auth-v1

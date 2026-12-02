@@ -4,7 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	// setup:begin example-user
 	"time"
+	// setup:end example-user
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.mongodb.org/mongo-driver/v2/mongo"
