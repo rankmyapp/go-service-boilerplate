@@ -27,7 +27,7 @@ import (
 type Config struct {
 	Addr     string `env:"REDIS_ADDR,required"`
 	Password string `env:"REDIS_PASSWORD"`
-	DB       int    `env:"REDIS_DB" envDefault:"0"`
+	DB       int    `env:"REDIS_DB"            envDefault:"0"`
 }
 
 // Connect opens a client with OTEL traces and metrics and pings it.

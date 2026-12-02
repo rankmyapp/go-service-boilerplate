@@ -47,7 +47,7 @@ func Start(ctx context.Context, cfg Config, logger *slog.Logger) (func(context.C
 		}
 	})
 
-	ln, err := net.Listen("tcp", cfg.Addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		fr.Stop()
 		return nil, fmt.Errorf("debug: listen %s: %w", cfg.Addr, err)
@@ -55,7 +55,7 @@ func Start(ctx context.Context, cfg Config, logger *slog.Logger) (func(context.C
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("debug server stopped", "error", err)
+			logger.ErrorContext(context.WithoutCancel(ctx), "debug server stopped", "error", err)
 		}
 	}()
 	logger.InfoContext(ctx, "debug server started", "addr", ln.Addr().String())

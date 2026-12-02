@@ -24,11 +24,11 @@ import (
 type Conn struct {
 	URI      string        `env:"URI,required"`
 	Database string        `env:"DATABASE,required"`
-	MaxPool  uint64        `env:"MAX_POOL" envDefault:"100"`
-	MinPool  uint64        `env:"MIN_POOL" envDefault:"0"`
-	MaxIdle  time.Duration `env:"MAX_IDLE" envDefault:"5m"`
-	Timeout  time.Duration `env:"TIMEOUT" envDefault:"10s"`
-	ReadPref string        `env:"READ_PREFERENCE" envDefault:"primary"`
+	MaxPool  uint64        `env:"MAX_POOL"          envDefault:"100"`
+	MinPool  uint64        `env:"MIN_POOL"          envDefault:"0"`
+	MaxIdle  time.Duration `env:"MAX_IDLE"          envDefault:"5m"`
+	Timeout  time.Duration `env:"TIMEOUT"           envDefault:"10s"`
+	ReadPref string        `env:"READ_PREFERENCE"   envDefault:"primary"`
 }
 
 type entry struct {

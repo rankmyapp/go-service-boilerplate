@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/pagination"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/pagination"
 )
 
 var fixedNow = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
@@ -20,7 +21,8 @@ func clock() time.Time { return fixedNow }
 func TestService_CreateSetsTimestamps(t *testing.T) {
 	repo := NewMockRepository(t)
 	repo.EXPECT().Create(mock.Anything, mock.MatchedBy(func(u *User) bool {
-		return u.Name == "Ana" && u.Email == "ana@example.com" && u.CreatedAt.Equal(fixedNow) && u.UpdatedAt.Equal(fixedNow)
+		return u.Name == "Ana" && u.Email == "ana@example.com" && u.CreatedAt.Equal(fixedNow) &&
+			u.UpdatedAt.Equal(fixedNow)
 	})).RunAndReturn(func(_ context.Context, u *User) error { u.ID = "id-1"; return nil })
 
 	u, err := NewService(repo, clock).Create(t.Context(), "Ana", "ana@example.com")

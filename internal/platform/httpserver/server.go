@@ -80,7 +80,7 @@ func New(cfg Config, logger *slog.Logger, info Info, checks ...Check) (*Server, 
 
 // Run listens on cfg.Addr until ctx is done, then shuts down gracefully.
 func (s *Server) Run(ctx context.Context) error {
-	ln, err := net.Listen("tcp", s.cfg.Addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("httpserver: listen %s: %w", s.cfg.Addr, err)
 	}

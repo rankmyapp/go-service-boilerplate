@@ -12,16 +12,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rankmyapp/go-service-boilerplate/internal/export"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/basicfont"
 	"golang.org/x/image/math/fixed"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/export"
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 )
 
-var (
-	ErrInvalidChartPayload = apperr.New(apperr.KindInvalid, "invalid chart payload")
-)
+var ErrInvalidChartPayload = apperr.New(apperr.KindInvalid, "invalid chart payload")
 
 const (
 	defaultWidth   = 1280
@@ -425,7 +424,6 @@ func drawObservedPoints(img *image.RGBA, points []image.Point, set seriesSet) {
 		drawCircle(img, pt, 4, color.RGBA{R: 255, G: 255, B: 255, A: 255})
 		drawCircle(img, pt, 3, normalPoint)
 	}
-
 }
 
 func drawBand(img *image.RGBA, top, bottom []image.Point, fill color.RGBA) {

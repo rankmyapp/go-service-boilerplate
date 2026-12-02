@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/telemetry"
 )
 
@@ -141,5 +142,6 @@ func isProbe(path string) bool { return probePaths[path] }
 
 func isUntraced(r *http.Request) bool {
 	p := r.URL.Path
-	return isProbe(p) || strings.HasPrefix(p, "/docs") || strings.HasPrefix(p, "/openapi") || strings.HasPrefix(p, "/schemas")
+	return isProbe(p) || strings.HasPrefix(p, "/docs") || strings.HasPrefix(p, "/openapi") ||
+		strings.HasPrefix(p, "/schemas")
 }

@@ -10,17 +10,17 @@ import (
 
 // Config configures the HTTP server.
 type Config struct {
-	Addr               string        `env:"HTTP_ADDR" envDefault:":8080"`
-	ReadHeaderTimeout  time.Duration `env:"HTTP_READ_HEADER_TIMEOUT" envDefault:"5s"`
-	ReadTimeout        time.Duration `env:"HTTP_READ_TIMEOUT" envDefault:"15s"`
-	WriteTimeout       time.Duration `env:"HTTP_WRITE_TIMEOUT" envDefault:"30s"`
-	IdleTimeout        time.Duration `env:"HTTP_IDLE_TIMEOUT" envDefault:"60s"`
-	ShutdownTimeout    time.Duration `env:"HTTP_SHUTDOWN_TIMEOUT" envDefault:"15s"`
+	Addr               string        `env:"HTTP_ADDR"                 envDefault:":8080"`
+	ReadHeaderTimeout  time.Duration `env:"HTTP_READ_HEADER_TIMEOUT"  envDefault:"5s"`
+	ReadTimeout        time.Duration `env:"HTTP_READ_TIMEOUT"         envDefault:"15s"`
+	WriteTimeout       time.Duration `env:"HTTP_WRITE_TIMEOUT"        envDefault:"30s"`
+	IdleTimeout        time.Duration `env:"HTTP_IDLE_TIMEOUT"         envDefault:"60s"`
+	ShutdownTimeout    time.Duration `env:"HTTP_SHUTDOWN_TIMEOUT"     envDefault:"15s"`
 	CORSAllowedOrigins []string      `env:"HTTP_CORS_ALLOWED_ORIGINS"`
 	TrustedProxies     []string      `env:"HTTP_TRUSTED_PROXIES"`
-	DocsEnabled        bool          `env:"HTTP_DOCS_ENABLED" envDefault:"true"`
-	PageDefault        int           `env:"HTTP_PAGE_DEFAULT" envDefault:"20"`
-	PageMax            int           `env:"HTTP_PAGE_MAX" envDefault:"100"`
+	DocsEnabled        bool          `env:"HTTP_DOCS_ENABLED"         envDefault:"true"`
+	PageDefault        int           `env:"HTTP_PAGE_DEFAULT"         envDefault:"20"`
+	PageMax            int           `env:"HTTP_PAGE_MAX"             envDefault:"100"`
 }
 
 // ValidateFor checks rules that depend on the environment.

@@ -14,15 +14,26 @@ import (
 type moduleSpec struct {
 	Name string
 	Desc string
-	Dirs []string
+	// Paths are files or directories removed with the module.
+	Paths []string
 }
 
 var modules = []moduleSpec{
-	{"auth-v1", "legacy auth-service JWT (HS256/RS256)", []string{"internal/platform/auth/authv1"}},
-	{"auth-v2", "Samurai identity from Kong gateway-access headers", []string{"internal/platform/auth/authv2"}},
-	{"cache-redis", "Redis client + typed cache with singleflight", []string{"internal/platform/cache"}},
-	{"example-user", "EXAMPLE: users CRUD with pagination and Mongo", []string{"internal/user"}},
-	{"example-export", "EXAMPLE: CSV/PDF/JPEG streaming export + SSE demo", []string{"internal/export"}},
+	{"auth-v1", "legacy auth-service JWT (HS256/RS256)", []string{
+		"internal/platform/auth/authv1", "cmd/api/module_authv1.go",
+	}},
+	{"auth-v2", "Samurai identity from Kong gateway-access headers", []string{
+		"internal/platform/auth/authv2", "cmd/api/module_authv2.go",
+	}},
+	{"cache-redis", "Redis client + typed cache with singleflight", []string{
+		"internal/platform/cache", "cmd/api/module_redis.go", "cmd/api/module_redis_integration_test.go",
+	}},
+	{"example-user", "EXAMPLE: users CRUD with pagination and Mongo", []string{
+		"internal/user", "cmd/api/module_user.go", "cmd/api/module_user_integration_test.go",
+	}},
+	{"example-export", "EXAMPLE: CSV/PDF/JPEG streaming export + SSE demo", []string{
+		"internal/export", "cmd/api/module_export.go",
+	}},
 }
 
 // setupModule marks blocks that exist only while setup has not run yet.
@@ -123,13 +134,13 @@ func applyMarkers(root string, drop map[string]bool) error {
 	return nil
 }
 
-// removeModuleDirs deletes the directories of dropped modules.
+// removeModuleDirs deletes the files and directories of dropped modules.
 func removeModuleDirs(root string, drop map[string]bool) error {
 	for _, m := range modules {
 		if !drop[m.Name] {
 			continue
 		}
-		for _, d := range m.Dirs {
+		for _, d := range m.Paths {
 			if err := os.RemoveAll(filepath.Join(root, d)); err != nil {
 				return err
 			}

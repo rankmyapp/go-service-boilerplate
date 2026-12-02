@@ -3,9 +3,10 @@ package authv2
 import (
 	"testing"
 
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 )
 
 type headers map[string]string

@@ -45,7 +45,10 @@ func (r *MongoRepository) EnsureIndexes(ctx context.Context) error {
 }
 
 func (r *MongoRepository) Create(ctx context.Context, u *User) error {
-	res, err := r.coll.InsertOne(ctx, document{Name: u.Name, Email: u.Email, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt})
+	res, err := r.coll.InsertOne(
+		ctx,
+		document{Name: u.Name, Email: u.Email, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt},
+	)
 	if mongo.IsDuplicateKeyError(err) {
 		return ErrEmailTaken
 	}

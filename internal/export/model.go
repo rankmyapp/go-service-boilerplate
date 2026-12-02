@@ -29,12 +29,12 @@ const (
 
 // Request is an export request.
 type Request struct {
-	Format     Format `json:"format" enum:"csv,pdf,jpeg"`
-	SourceType Source `json:"source_type" enum:"chart,table"`
-	FileName   string `json:"file_name,omitempty" maxLength:"120"`
+	Format     Format `json:"format"              enum:"csv,pdf,jpeg"`
+	SourceType Source `json:"source_type"         enum:"chart,table"`
+	FileName   string `json:"file_name,omitempty"                     maxLength:"120"`
 	Locale     string `json:"locale,omitempty"`
 	Timezone   string `json:"timezone,omitempty"`
-	Delimiter  string `json:"delimiter,omitempty" maxLength:"1"`
+	Delimiter  string `json:"delimiter,omitempty"                     maxLength:"1"`
 	Payload    any    `json:"payload"`
 }
 

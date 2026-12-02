@@ -36,9 +36,15 @@ func TestDatabase_SharesClientForSameURI(t *testing.T) {
 	var logBuf bytes.Buffer
 	c := NewClients(slog.New(slog.NewTextHandler(&logBuf, nil)))
 
-	a, err := c.Database(t.Context(), Conn{URI: uri, Database: "a", MaxPool: 10, Timeout: 5 * time.Second, ReadPref: "primary"})
+	a, err := c.Database(
+		t.Context(),
+		Conn{URI: uri, Database: "a", MaxPool: 10, Timeout: 5 * time.Second, ReadPref: "primary"},
+	)
 	require.NoError(t, err)
-	b, err := c.Database(t.Context(), Conn{URI: uri, Database: "b", MaxPool: 50, Timeout: 5 * time.Second, ReadPref: "primary"})
+	b, err := c.Database(
+		t.Context(),
+		Conn{URI: uri, Database: "b", MaxPool: 50, Timeout: 5 * time.Second, ReadPref: "primary"},
+	)
 	require.NoError(t, err)
 
 	assert.Same(t, a.Client(), b.Client())

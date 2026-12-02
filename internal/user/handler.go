@@ -2,10 +2,12 @@ package user
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/pagination"
@@ -36,13 +38,9 @@ type userBody struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-func toBody(u User) userBody {
-	return userBody{ID: u.ID, Name: u.Name, Email: u.Email, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt}
-}
-
 type writeBody struct {
-	Name  string `json:"name" minLength:"1" maxLength:"120"`
-	Email string `json:"email" format:"email" maxLength:"254"`
+	Name  string `json:"name"  minLength:"1" maxLength:"120"`
+	Email string `json:"email"               maxLength:"254" format:"email"`
 }
 
 type createInput struct{ Body writeBody }
@@ -66,74 +64,84 @@ type listOutput struct {
 	Body pagination.Page[userBody]
 }
 
-// Register adds the user routes to api.
+// Register adds the user routes to api. Every route is protected; a
+// missing v1 permission list is a startup error when v1 is active.
 func Register(api huma.API, svc *Service, az *auth.Authorizer, p Permissions, page PageLimits) error {
-	ops := []struct {
-		op    huma.Operation
-		perms []int
-		reg   func(huma.Operation)
-	}{
-		{huma.Operation{OperationID: "create-user", Method: http.MethodPost, Path: "/users", Summary: "Create a user", Tags: []string{"users"}, DefaultStatus: http.StatusCreated},
-			p.Create, func(op huma.Operation) {
-				huma.Register(api, op, func(ctx context.Context, in *createInput) (*userOutput, error) {
-					u, err := svc.Create(ctx, in.Body.Name, in.Body.Email)
-					if err != nil {
-						return nil, apperr.ToHuma(ctx, err)
-					}
-					return &userOutput{Body: toBody(*u)}, nil
-				})
-			}},
-		{huma.Operation{OperationID: "list-users", Method: http.MethodGet, Path: "/users", Summary: "List users", Tags: []string{"users"}},
-			p.List, func(op huma.Operation) {
-				huma.Register(api, op, func(ctx context.Context, in *listInput) (*listOutput, error) {
-					res, err := svc.List(ctx, in.Request.Normalize(page.Default, page.Max))
-					if err != nil {
-						return nil, apperr.ToHuma(ctx, err)
-					}
-					items := make([]userBody, 0, len(res.Items))
-					for _, u := range res.Items {
-						items = append(items, toBody(u))
-					}
-					return &listOutput{Body: pagination.Page[userBody]{Items: items, NextCursor: res.NextCursor}}, nil
-				})
-			}},
-		{huma.Operation{OperationID: "get-user", Method: http.MethodGet, Path: "/users/{id}", Summary: "Get a user", Tags: []string{"users"}},
-			p.Get, func(op huma.Operation) {
-				huma.Register(api, op, func(ctx context.Context, in *idInput) (*userOutput, error) {
-					u, err := svc.Get(ctx, in.ID)
-					if err != nil {
-						return nil, apperr.ToHuma(ctx, err)
-					}
-					return &userOutput{Body: toBody(*u)}, nil
-				})
-			}},
-		{huma.Operation{OperationID: "update-user", Method: http.MethodPut, Path: "/users/{id}", Summary: "Update a user", Tags: []string{"users"}},
-			p.Update, func(op huma.Operation) {
-				huma.Register(api, op, func(ctx context.Context, in *updateInput) (*userOutput, error) {
-					u, err := svc.Update(ctx, in.ID, in.Body.Name, in.Body.Email)
-					if err != nil {
-						return nil, apperr.ToHuma(ctx, err)
-					}
-					return &userOutput{Body: toBody(*u)}, nil
-				})
-			}},
-		{huma.Operation{OperationID: "delete-user", Method: http.MethodDelete, Path: "/users/{id}", Summary: "Delete a user", Tags: []string{"users"}, DefaultStatus: http.StatusNoContent},
-			p.Delete, func(op huma.Operation) {
-				huma.Register(api, op, func(ctx context.Context, in *idInput) (*struct{}, error) {
-					if err := svc.Delete(ctx, in.ID); err != nil {
-						return nil, apperr.ToHuma(ctx, err)
-					}
-					return nil, nil
-				})
-			}},
-	}
+	h := handlers{svc: svc, page: page}
+	return errors.Join(
+		protected(api, az, p.Create, op("create-user", http.MethodPost, "/users", "Create a user",
+			http.StatusCreated), h.create),
+		protected(api, az, p.List, op("list-users", http.MethodGet, "/users", "List users", 0), h.list),
+		protected(api, az, p.Get, op("get-user", http.MethodGet, "/users/{id}", "Get a user", 0), h.get),
+		protected(api, az, p.Update, op("update-user", http.MethodPut, "/users/{id}", "Update a user", 0), h.update),
+		protected(api, az, p.Delete, op("delete-user", http.MethodDelete, "/users/{id}", "Delete a user",
+			http.StatusNoContent), h.delete),
+	)
+}
 
-	for _, o := range ops {
-		op := o.op
-		if err := az.Protect(&op, o.perms); err != nil {
-			return err
-		}
-		o.reg(op)
+func op(id, method, path, summary string, status int) huma.Operation {
+	return huma.Operation{
+		OperationID: id, Method: method, Path: path, Summary: summary,
+		Tags: []string{"users"}, DefaultStatus: status,
 	}
+}
+
+// protected applies the auth guard and registers the handler.
+func protected[I, O any](
+	api huma.API, az *auth.Authorizer, perms []int, o huma.Operation,
+	handler func(context.Context, *I) (*O, error),
+) error {
+	if err := az.Protect(&o, perms); err != nil {
+		return err
+	}
+	huma.Register(api, o, handler)
 	return nil
+}
+
+type handlers struct {
+	svc  *Service
+	page PageLimits
+}
+
+func (h handlers) create(ctx context.Context, in *createInput) (*userOutput, error) {
+	u, err := h.svc.Create(ctx, in.Body.Name, in.Body.Email)
+	if err != nil {
+		return nil, apperr.ToHuma(ctx, err)
+	}
+	return &userOutput{Body: userBody(*u)}, nil
+}
+
+func (h handlers) list(ctx context.Context, in *listInput) (*listOutput, error) {
+	res, err := h.svc.List(ctx, in.Normalize(h.page.Default, h.page.Max))
+	if err != nil {
+		return nil, apperr.ToHuma(ctx, err)
+	}
+	items := make([]userBody, 0, len(res.Items))
+	for _, u := range res.Items {
+		items = append(items, userBody(u))
+	}
+	return &listOutput{Body: pagination.Page[userBody]{Items: items, NextCursor: res.NextCursor}}, nil
+}
+
+func (h handlers) get(ctx context.Context, in *idInput) (*userOutput, error) {
+	u, err := h.svc.Get(ctx, in.ID)
+	if err != nil {
+		return nil, apperr.ToHuma(ctx, err)
+	}
+	return &userOutput{Body: userBody(*u)}, nil
+}
+
+func (h handlers) update(ctx context.Context, in *updateInput) (*userOutput, error) {
+	u, err := h.svc.Update(ctx, in.ID, in.Body.Name, in.Body.Email)
+	if err != nil {
+		return nil, apperr.ToHuma(ctx, err)
+	}
+	return &userOutput{Body: userBody(*u)}, nil
+}
+
+func (h handlers) delete(ctx context.Context, in *idInput) (*struct{}, error) {
+	if err := h.svc.Delete(ctx, in.ID); err != nil {
+		return nil, apperr.ToHuma(ctx, err)
+	}
+	return nil, nil
 }

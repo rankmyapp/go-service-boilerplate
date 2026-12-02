@@ -13,9 +13,10 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 )
 
 const secret = "test-secret"

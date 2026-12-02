@@ -11,6 +11,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -132,9 +133,16 @@ func apply(root string, opts options, out io.Writer) error {
 		return err
 	}
 
-	for _, args := range [][]string{{"mod", "tidy"}, {"build", "./..."}, {"vet", "./..."}, {"test", "./..."}} {
+	for _, args := range [][]string{
+		{"mod", "tidy"},
+		{"fmt", "./..."}, // removing marker lines changes struct field alignment
+		{"build", "./..."},
+		{"vet", "./..."},
+		{"vet", "-tags=integration", "./..."}, // compiles integration tests without running them
+		{"test", "./..."},
+	} {
 		fmt.Fprintf(out, "→ go %s\n", strings.Join(args, " "))
-		cmd := exec.Command("go", args...)
+		cmd := exec.CommandContext(context.Background(), "go", args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = root, out, out
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("go %s: %w (cmd/setup was kept; fix and run it again)", strings.Join(args, " "), err)

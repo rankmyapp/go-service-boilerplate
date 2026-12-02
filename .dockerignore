@@ -1,6 +1,7 @@
-bin/
-*.md
-.git/
-.gitignore
-.idea/
-.vscode/
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+cmd/setup/
+**/*_test.go

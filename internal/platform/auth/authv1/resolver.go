@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 )
 
@@ -110,7 +111,7 @@ func (r *Resolver) Resolve(h auth.Headers) (*auth.Principal, error) {
 		return nil, ErrTokenExpired
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 
 	userID, ok := toInt(claims["userId"])

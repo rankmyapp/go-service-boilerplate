@@ -8,14 +8,15 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
 )
 
 // Config configures authentication.
 type Config struct {
-	Enabled        bool     `env:"AUTH_ENABLED" envDefault:"true"`
+	Enabled        bool     `env:"AUTH_ENABLED"         envDefault:"true"`
 	AllowAnonymous bool     `env:"AUTH_ALLOW_ANONYMOUS"`
-	Resolvers      []string `env:"AUTH_RESOLVERS" envDefault:"v2,v1"`
+	Resolvers      []string `env:"AUTH_RESOLVERS"       envDefault:"v2,v1"`
 }
 
 const (
@@ -67,7 +68,10 @@ func (a *Authorizer) LegacyEnabled() bool {
 // active an empty list is a startup error: routes are never open by mistake.
 func (a *Authorizer) Protect(op *huma.Operation, legacyIDs []int) error {
 	if a.LegacyEnabled() && len(legacyIDs) == 0 {
-		return fmt.Errorf("auth: route %s: legacy permissions required (set its AUTH_V1_PERMISSIONS_* variable)", op.OperationID)
+		return fmt.Errorf(
+			"auth: route %s: legacy permissions required (set its AUTH_V1_PERMISSIONS_* variable)",
+			op.OperationID,
+		)
 	}
 	setMeta(op, metaLegacy, slices.Clone(legacyIDs))
 	op.Security = append(op.Security, map[string][]string{"BearerAuth": {}})

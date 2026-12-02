@@ -13,9 +13,7 @@ import (
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 )
 
-var (
-	ErrInvalidChartPayload = apperr.New(apperr.KindInvalid, "invalid chart payload")
-)
+var ErrInvalidChartPayload = apperr.New(apperr.KindInvalid, "invalid chart payload")
 
 type chartStrategy struct{}
 

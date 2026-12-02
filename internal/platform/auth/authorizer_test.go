@@ -9,9 +9,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
 )
 
 var discard = slog.New(slog.DiscardHandler)

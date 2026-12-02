@@ -15,9 +15,6 @@ import (
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/lifecycle"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/mongodb"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/telemetry"
-	// setup:begin cache-redis
-	rediscache "github.com/rankmyapp/go-service-boilerplate/internal/platform/cache/redis"
-	// setup:end cache-redis
 )
 
 const closeTimeout = 10 * time.Second
@@ -66,14 +63,9 @@ func run(ctx context.Context, environ []string, stdout io.Writer) (err error) {
 	}
 	checks := []httpserver.Check{{Name: "mongo", Fn: clients.Ping}}
 
-	// setup:begin cache-redis
-	redisClient, err := rediscache.Connect(ctx, cfg.Redis)
-	if err != nil {
+	if err := connectInfra(ctx, cfg, &stack, &checks); err != nil {
 		return err
 	}
-	stack.Push("redis", func(context.Context) error { return redisClient.Close() })
-	checks = append(checks, httpserver.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisClient.Ping(ctx).Err() }})
-	// setup:end cache-redis
 
 	stopDebug, err := debug.Start(ctx, cfg.Debug, logger)
 	if err != nil {
@@ -88,7 +80,10 @@ func run(ctx context.Context, environ []string, stdout io.Writer) (err error) {
 	}
 	srv.API.UseMiddleware(az.Middleware(srv.API))
 
-	if err := registerModules(ctx, deps{API: srv.API, Auth: az, Primary: primary, Cfg: cfg, Logger: logger}); err != nil {
+	if err := registerModules(
+		ctx,
+		deps{API: srv.API, Auth: az, Primary: primary, Cfg: cfg, Logger: logger},
+	); err != nil {
 		return fmt.Errorf("register modules: %w", err)
 	}
 

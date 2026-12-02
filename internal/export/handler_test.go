@@ -12,11 +12,12 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type fakeStrategy struct{ err error }

@@ -5,9 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 )
 
 func id(s string) string { return s }

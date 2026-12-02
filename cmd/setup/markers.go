@@ -29,7 +29,13 @@ func stripMarkers(src []byte, drop map[string]bool, prefix string) ([]byte, erro
 		kind, mod := string(m[2]), string(m[3])
 		switch {
 		case kind == "begin" && open != "":
-			return nil, fmt.Errorf("%d: unbalanced setup marker %s (block %s opened at line %d is not closed)", i+1, mod, open, openLine)
+			return nil, fmt.Errorf(
+				"%d: unbalanced setup marker %s (block %s opened at line %d is not closed)",
+				i+1,
+				mod,
+				open,
+				openLine,
+			)
 		case kind == "begin":
 			open, openLine = mod, i+1
 		case kind == "end" && open != mod:

@@ -7,16 +7,12 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	tcmongo "github.com/testcontainers/testcontainers-go/modules/mongodb"
-	// setup:begin cache-redis
-	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
-	// setup:end cache-redis
 )
 
 func freeAddr(t *testing.T) string {
@@ -45,12 +41,7 @@ func TestRun_ServesAndShutsDown(t *testing.T) {
 		"MONGO_PRIMARY_DATABASE=itest",
 	}
 	// setup:begin cache-redis
-	rc, err := tcredis.Run(ctx, "redis:7-alpine")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = rc.Terminate(context.Background()) })
-	redisAddr, err := rc.Endpoint(ctx, "")
-	require.NoError(t, err)
-	env = append(env, "REDIS_ADDR="+redisAddr)
+	env = append(env, redisTestEnv(t)...)
 	// setup:end cache-redis
 
 	runCtx, cancel := context.WithCancel(ctx)
@@ -68,11 +59,7 @@ func TestRun_ServesAndShutsDown(t *testing.T) {
 	}, 15*time.Second, 100*time.Millisecond)
 
 	// setup:begin example-user
-	resp, err := http.Post(base+"/api/v1/users", "application/json",
-		strings.NewReader(`{"name":"Ana","email":"ana@example.com"}`))
-	require.NoError(t, err)
-	_ = resp.Body.Close()
-	assert.Equal(t, http.StatusCreated, resp.StatusCode)
+	checkUsersRoute(t, base)
 	// setup:end example-user
 
 	cancel()

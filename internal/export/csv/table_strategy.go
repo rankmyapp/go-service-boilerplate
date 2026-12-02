@@ -13,9 +13,7 @@ import (
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 )
 
-var (
-	ErrInvalidTablePayload = apperr.New(apperr.KindInvalid, "invalid table payload")
-)
+var ErrInvalidTablePayload = apperr.New(apperr.KindInvalid, "invalid table payload")
 
 type tableStrategy struct{}
 

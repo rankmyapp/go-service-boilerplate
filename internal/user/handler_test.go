@@ -9,11 +9,12 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
+	"github.com/rankmyapp/go-service-boilerplate/internal/platform/config"
 )
 
 var limits = PageLimits{Default: 20, Max: 100}
@@ -30,7 +31,9 @@ func newAPI(t *testing.T, repo Repository) humatest.TestAPI {
 
 func TestCreate_Returns201(t *testing.T) {
 	repo := NewMockRepository(t)
-	repo.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, u *User) error { u.ID = "id-1"; return nil })
+	repo.EXPECT().
+		Create(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, u *User) error { u.ID = "id-1"; return nil })
 	resp := newAPI(t, repo).Post("/users", map[string]any{"name": "Ana", "email": "ana@example.com"})
 	assert.Equal(t, http.StatusCreated, resp.Code)
 	assert.Contains(t, resp.Body.String(), `"id":"id-1"`)
@@ -94,12 +97,17 @@ func TestDelete_Returns204(t *testing.T) {
 
 type v1Only struct{}
 
-func (v1Only) Name() string                                { return auth.VersionV1 }
+func (v1Only) Name() string                                  { return auth.VersionV1 }
 func (v1Only) Resolve(auth.Headers) (*auth.Principal, error) { return nil, auth.ErrNoCredentials }
 
 func TestRegister_FailsWithoutPermsWhenV1(t *testing.T) {
 	_, api := humatest.New(t)
-	az, err := auth.New(auth.Config{Enabled: true, Resolvers: []string{"v1"}}, config.EnvPrd, slog.New(slog.DiscardHandler), v1Only{})
+	az, err := auth.New(
+		auth.Config{Enabled: true, Resolvers: []string{"v1"}},
+		config.EnvPrd,
+		slog.New(slog.DiscardHandler),
+		v1Only{},
+	)
 	require.NoError(t, err)
 	err = Register(api, NewService(NewMockRepository(t), clock), az, Permissions{}, limits)
 	assert.ErrorContains(t, err, "create-user")

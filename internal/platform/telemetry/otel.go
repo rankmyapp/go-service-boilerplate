@@ -73,7 +73,10 @@ func Setup(ctx context.Context, cfg OTELConfig, serviceName string) (func(contex
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
 		propagation.TraceContext{}, propagation.Baggage{}))
 
-	if err := runtime.Start(runtime.WithMeterProvider(mp), runtime.WithMinimumReadMemStatsInterval(15*time.Second)); err != nil {
+	if err := runtime.Start(
+		runtime.WithMeterProvider(mp),
+		runtime.WithMinimumReadMemStatsInterval(15*time.Second),
+	); err != nil {
 		return noop, fmt.Errorf("telemetry: runtime metrics: %w", err)
 	}
 

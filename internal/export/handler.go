@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/sse"
+
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/apperr"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth"
 )

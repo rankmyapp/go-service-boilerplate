@@ -12,7 +12,9 @@ import (
 
 // With Redis down, GetOrLoad must still answer from load (cache never breaks a request).
 func TestGetOrLoad_RedisDownFallsBackToLoad(t *testing.T) {
-	client := goredis.NewClient(&goredis.Options{Addr: "127.0.0.1:1", DialTimeout: 100 * time.Millisecond, MaxRetries: -1})
+	client := goredis.NewClient(
+		&goredis.Options{Addr: "127.0.0.1:1", DialTimeout: 100 * time.Millisecond, MaxRetries: -1},
+	)
 	defer client.Close()
 
 	c := NewCache[string](client, "p", time.Minute)

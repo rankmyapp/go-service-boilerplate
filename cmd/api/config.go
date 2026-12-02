@@ -9,22 +9,11 @@ import (
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/httpserver"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/mongodb"
 	"github.com/rankmyapp/go-service-boilerplate/internal/platform/telemetry"
-	// setup:begin auth-v1
-	"github.com/rankmyapp/go-service-boilerplate/internal/platform/auth/authv1"
-	// setup:end auth-v1
-	// setup:begin cache-redis
-	rediscache "github.com/rankmyapp/go-service-boilerplate/internal/platform/cache/redis"
-	// setup:end cache-redis
-	// setup:begin example-user
-	"github.com/rankmyapp/go-service-boilerplate/internal/user"
-	// setup:end example-user
-	// setup:begin example-export
-	"github.com/rankmyapp/go-service-boilerplate/internal/export"
-	// setup:end example-export
 )
 
 // Config is the whole service configuration, read from the environment.
-// See .env.example for every variable.
+// See .env.example for every variable. Optional modules declare their config
+// type in their own module_*.go file.
 type Config struct {
 	App   config.App
 	Log   telemetry.LogConfig
@@ -34,16 +23,16 @@ type Config struct {
 	Mongo MongoConfig
 	Auth  auth.Config
 	// setup:begin auth-v1
-	AuthV1 authv1.Config
+	AuthV1 authV1Config
 	// setup:end auth-v1
 	// setup:begin cache-redis
-	Redis rediscache.Config
+	Redis redisConfig
 	// setup:end cache-redis
 	// setup:begin example-user
-	Users user.Config
+	Users usersConfig
 	// setup:end example-user
 	// setup:begin example-export
-	Exports export.Config
+	Exports exportsConfig
 	// setup:end example-export
 }
 

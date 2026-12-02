@@ -1,0 +1,21 @@
+# Hot reload for local development: make dev (or go tool air).
+# The API loads .env by itself when APP_ENV is local.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  entrypoint = ["./tmp/api"]
+  include_ext = ["go"]
+  exclude_dir = ["bin", "tmp", "docs", "ai", ".git", ".superpowers"]
+  exclude_regex = ["_test\\.go$", "mocks_test\\.go$"]
+  delay = 300
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "5s"
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true

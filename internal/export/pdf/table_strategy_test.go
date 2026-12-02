@@ -20,8 +20,16 @@ func TestGenerate_Success(t *testing.T) {
 		SourceType: export.SourceTable,
 		FileName:   "anomalies_export",
 		Payload: map[string]interface{}{
-			"title":   "Detailed historical anomalies",
-			"columns": []interface{}{"date", "metric", "value", "intensity", "variation_percent", "expected_value", "explanation"},
+			"title": "Detailed historical anomalies",
+			"columns": []interface{}{
+				"date",
+				"metric",
+				"value",
+				"intensity",
+				"variation_percent",
+				"expected_value",
+				"explanation",
+			},
 			"rows": []interface{}{
 				[]interface{}{
 					"21/01/2026",

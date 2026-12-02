@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -18,7 +19,7 @@ func environ(kv map[string]string) []string {
 
 type loadCfg struct {
 	App  App
-	Port int    `env:"PORT" envDefault:"8080"`
+	Port int    `env:"PORT"         envDefault:"8080"`
 	URI  string `env:"URI,required"`
 }
 
@@ -60,4 +61,17 @@ func TestEnv_Valid(t *testing.T) {
 		assert.True(t, e.Valid(), e)
 	}
 	assert.False(t, Env("staging").Valid())
+}
+
+// The example file must parse and inline comments must not leak into values.
+func TestEnvExampleParses(t *testing.T) {
+	vars, err := godotenv.Read("../../../" + DotEnvFile + ".example")
+	require.NoError(t, err)
+	assert.Equal(t, "local", vars["APP_ENV"])
+	assert.Equal(t, ":8080", vars["HTTP_ADDR"])
+	assert.Equal(t, "http://localhost:5173", vars["HTTP_CORS_ALLOWED_ORIGINS"])
+	assert.Empty(t, vars["HTTP_TRUSTED_PROXIES"])
+	assert.Empty(t, vars["DEBUG_ADDR"])
+	assert.Empty(t, vars["AUTH_V1_JWT_SECRET"])
+	assert.Equal(t, "primary", vars["MONGO_PRIMARY_READ_PREFERENCE"])
 }

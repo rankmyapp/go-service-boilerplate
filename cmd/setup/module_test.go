@@ -28,7 +28,12 @@ func read(t *testing.T, root, rel string) string {
 func TestRewriteModulePath(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "go.mod", "module "+oldMod+"\n\ngo 1.27\n")
-	write(t, root, "a/a.go", "package a\n\nimport (\n\t\"fmt\"\n\n\t\""+oldMod+"/b\"\n)\n\n// keep comment\nvar _ = fmt.Sprint(b.X)\n")
+	write(
+		t,
+		root,
+		"a/a.go",
+		"package a\n\nimport (\n\t\"fmt\"\n\n\t\""+oldMod+"/b\"\n)\n\n// keep comment\nvar _ = fmt.Sprint(b.X)\n",
+	)
 	write(t, root, "b/b.go", "package b\n\n// X mentions "+oldMod+" in a comment.\nvar X = 1\n")
 	write(t, root, "Dockerfile", "RUN go build -ldflags \"-X "+oldMod+"/internal/platform/telemetry.Version=1\"\n")
 

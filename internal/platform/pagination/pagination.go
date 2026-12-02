@@ -16,8 +16,8 @@ var ErrInvalidCursor = apperr.New(apperr.KindInvalid, "invalid cursor")
 
 // Request is embedded in Huma input structs.
 type Request struct {
-	Limit  int    `query:"limit" minimum:"0" doc:"Items per page (server clamps to its maximum)"`
-	Cursor string `query:"cursor" doc:"Opaque cursor from next_cursor of the previous page"`
+	Limit  int    `query:"limit"  minimum:"0" doc:"Items per page (server clamps to its maximum)"`
+	Cursor string `query:"cursor"             doc:"Opaque cursor from next_cursor of the previous page"`
 }
 
 // Page is a page of items plus the cursor of the next page ("" on the last one).
