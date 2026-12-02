@@ -48,6 +48,9 @@ func Connect(ctx context.Context, cfg Config) (*goredis.Client, error) {
 	return client, nil
 }
 
+// loadTimeout bounds a shared load, which no longer follows any caller's ctx.
+const loadTimeout = 30 * time.Second
+
 // Cache is a JSON read-through cache for values of type T.
 type Cache[T any] struct {
 	client *goredis.Client
@@ -79,21 +82,33 @@ func (c *Cache[T]) GetOrLoad(ctx context.Context, key string, load func(context.
 		slog.WarnContext(ctx, "cache: read failed, loading from source", "key", full, "error", err)
 	}
 
-	v, err, _ := c.group.Do(full, func() (any, error) {
-		val, err := load(ctx)
+	// The shared load must not depend on the first caller's ctx: if that
+	// caller leaves, the others still need the value. Each caller stops
+	// waiting when its own ctx is done.
+	ch := c.group.DoChan(full, func() (any, error) {
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout)
+		defer cancel()
+		val, err := load(loadCtx)
 		if err != nil {
 			return val, err
 		}
 		if b, jerr := json.Marshal(val); jerr == nil {
-			if serr := c.client.Set(context.WithoutCancel(ctx), full, b, c.ttl).Err(); serr != nil {
+			if serr := c.client.Set(loadCtx, full, b, c.ttl).Err(); serr != nil {
 				slog.WarnContext(ctx, "cache: write failed", "key", full, "error", serr)
 			}
 		}
 		return val, nil
 	})
-	if err != nil {
+	select {
+	case <-ctx.Done():
 		var zero T
-		return zero, err
+		return zero, ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			var zero T
+			return zero, res.Err
+		}
+		// The value is shared by every caller of this key: do not mutate it.
+		return res.Val.(T), nil
 	}
-	return v.(T), nil
 }

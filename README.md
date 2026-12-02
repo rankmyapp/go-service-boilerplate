@@ -104,8 +104,14 @@ com a mesma forma: connect, closer no `lifecycle` e check no `/readyz`.
 - **Sem auth fora do ambiente local:** exige `AUTH_ALLOW_ANONYMOUS=true` de forma explícita. Use só
   para APIs internas e workers.
 
-> **Pré-condição do v2:** o Kong precisa ser o único caminho até o pod. Aplique uma NetworkPolicy no
-> chart (`helm-rank`):
+> **Pré-condições do v2** (o serviço confia nos headers `x-organization-id` e `x-asset-id`):
+>
+> 1. **Toda rota do Kong que chega ao serviço precisa remover esses headers vindos do cliente**,
+>    inclusive as rotas do host legado (v1). Hoje só o plugin do host SSO faz isso. Numa rota legada
+>    sem `request-transformer` com `remove.headers: [x-organization-id, x-asset-id]`, qualquer
+>    cliente consegue se passar por um usuário v2 de qualquer organização. Se o serviço não for
+>    exposto no host legado, use `AUTH_RESOLVERS=v2`.
+> 2. **O Kong precisa ser o único caminho até o pod.** Aplique uma NetworkPolicy no chart (`helm-rank`):
 
 ```yaml
 apiVersion: networking.k8s.io/v1

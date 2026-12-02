@@ -24,10 +24,10 @@ type loadCfg struct {
 }
 
 func TestLoad_DefaultsAndRequired(t *testing.T) {
-	_, err := Load[loadCfg](environ(nil))
+	_, err := Load[loadCfg](environ(map[string]string{"APP_ENV": "local"}))
 	require.ErrorContains(t, err, "URI")
 
-	c, err := Load[loadCfg](environ(map[string]string{"URI": "x"}))
+	c, err := Load[loadCfg](environ(map[string]string{"APP_ENV": "local", "URI": "x"}))
 	require.NoError(t, err)
 	assert.Equal(t, EnvLocal, c.App.Env)
 	assert.Equal(t, "go-service-boilerplate", c.App.ServiceName)
@@ -74,4 +74,10 @@ func TestEnvExampleParses(t *testing.T) {
 	assert.Empty(t, vars["DEBUG_ADDR"])
 	assert.Empty(t, vars["AUTH_V1_JWT_SECRET"])
 	assert.Equal(t, "primary", vars["MONGO_PRIMARY_READ_PREFERENCE"])
+}
+
+// A missing APP_ENV must fail instead of silently running with local defaults in production.
+func TestLoad_AppEnvRequired(t *testing.T) {
+	_, err := Load[loadCfg](environ(map[string]string{"URI": "x"}))
+	require.ErrorContains(t, err, "APP_ENV")
 }

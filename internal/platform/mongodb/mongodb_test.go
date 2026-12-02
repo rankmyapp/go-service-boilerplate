@@ -63,3 +63,11 @@ func TestMonitor_RecordsSpanPerCommand(t *testing.T) {
 	assert.Equal(t, "mongodb.other", spans[1].Name())
 	assert.Equal(t, codes.Error, spans[1].Status().Code)
 }
+
+// Read preference is applied per database, so it never counts as an ignored client setting.
+func TestPoolSettingsDiffer_IgnoresReadPref(t *testing.T) {
+	assert.False(t, poolSettingsDiffer(
+		Conn{URI: "u", MaxPool: 10, ReadPref: "primary"},
+		Conn{URI: "u", MaxPool: 10, ReadPref: "secondaryPreferred"},
+	))
+}

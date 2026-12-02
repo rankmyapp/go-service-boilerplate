@@ -35,8 +35,8 @@ func (e Env) Valid() bool {
 
 // App holds settings shared by every service.
 type App struct {
-	Env         Env    `env:"APP_ENV"      envDefault:"local"`
-	ServiceName string `env:"SERVICE_NAME" envDefault:"go-service-boilerplate"`
+	Env         Env    `env:"APP_ENV,required"`
+	ServiceName string `env:"SERVICE_NAME"     envDefault:"go-service-boilerplate"`
 }
 
 // Validate checks the App block.

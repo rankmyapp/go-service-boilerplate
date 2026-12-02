@@ -56,6 +56,14 @@ func (c *Clients) Database(ctx context.Context, conn Conn) (*mongo.Database, err
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	rp, err := ParseReadPref(conn.ReadPref)
+	if err != nil {
+		return nil, err
+	}
+	// Read preference is set per database, so connections sharing a client
+	// can still read from different members.
+	dbOpts := options.Database().SetReadPreference(rp)
+
 	key := clientKey(conn)
 	if e, ok := c.clients[key]; ok {
 		if poolSettingsDiffer(e.first, conn) {
@@ -63,13 +71,9 @@ func (c *Clients) Database(ctx context.Context, conn Conn) (*mongo.Database, err
 				"database", conn.Database, "shared_with", e.first.Database)
 		}
 		e.dbs = append(e.dbs, conn.Database)
-		return e.client.Database(conn.Database), nil
+		return e.client.Database(conn.Database, dbOpts), nil
 	}
 
-	rp, err := ParseReadPref(conn.ReadPref)
-	if err != nil {
-		return nil, err
-	}
 	opts := options.Client().
 		ApplyURI(conn.URI).
 		SetMaxPoolSize(conn.MaxPool).
@@ -93,7 +97,7 @@ func (c *Clients) Database(ctx context.Context, conn Conn) (*mongo.Database, err
 
 	c.clients[key] = &entry{client: client, first: conn, dbs: []string{conn.Database}}
 	c.logger.InfoContext(ctx, "mongo connected", "database", conn.Database)
-	return client.Database(conn.Database), nil
+	return client.Database(conn.Database, dbOpts), nil
 }
 
 // Ping checks every client. Errors name the databases, never the URI.
@@ -144,5 +148,5 @@ func clientKey(c Conn) string { return c.URI }
 
 func poolSettingsDiffer(a, b Conn) bool {
 	return a.MaxPool != b.MaxPool || a.MinPool != b.MinPool || a.MaxIdle != b.MaxIdle ||
-		a.Timeout != b.Timeout || a.ReadPref != b.ReadPref
+		a.Timeout != b.Timeout
 }

@@ -157,3 +157,46 @@ func TestServe_DrainsInFlightRequest(t *testing.T) {
 	assert.Equal(t, http.StatusOK, r.code)
 	assert.NoError(t, <-served)
 }
+
+// A long-lived request (SSE, big download) that ignores shutdown must be cut
+// when ShutdownTimeout expires, so closers never run under a live handler.
+func TestServe_ForcesCloseAfterShutdownTimeout(t *testing.T) {
+	cfg := testConfig()
+	cfg.ShutdownTimeout = 100 * time.Millisecond
+	s, err := New(cfg, slog.New(slog.DiscardHandler), Info{Title: "test", Version: "1"})
+	require.NoError(t, err)
+
+	started := make(chan struct{})
+	handlerDone := make(chan struct{})
+	s.Engine.GET("/stream", func(c *gin.Context) {
+		close(started)
+		<-c.Request.Context().Done() // only a forced close ends this request
+		close(handlerDone)
+	})
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- s.Serve(ctx, ln) }()
+	go func() {
+		resp, err := http.Get("http://" + ln.Addr().String() + "/stream")
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+
+	<-started
+	cancel()
+	select {
+	case <-handlerDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("handler was not cancelled after the shutdown timeout")
+	}
+	select {
+	case err := <-served:
+		assert.NoError(t, err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("Serve did not return")
+	}
+}

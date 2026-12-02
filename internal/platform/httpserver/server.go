@@ -90,13 +90,19 @@ func (s *Server) Run(ctx context.Context) error {
 // Serve serves on ln until ctx is done, then waits up to ShutdownTimeout for
 // in-flight requests.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	// Request contexts keep the values of ctx but are cancelled only by
+	// cancelRequests: when the shutdown timeout expires, long-lived requests
+	// (SSE, downloads) are told to stop instead of outliving the closers.
+	baseCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelRequests()
+
 	srv := &http.Server{
 		Handler:           s.Engine,
 		ReadHeaderTimeout: s.cfg.ReadHeaderTimeout,
 		ReadTimeout:       s.cfg.ReadTimeout,
 		WriteTimeout:      s.cfg.WriteTimeout,
 		IdleTimeout:       s.cfg.IdleTimeout,
-		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
+		BaseContext:       func(net.Listener) context.Context { return baseCtx },
 	}
 
 	errc := make(chan error, 1)
@@ -113,7 +119,11 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.cfg.ShutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("httpserver: shutdown: %w", err)
+		s.logger.WarnContext(ctx, "http shutdown timeout: closing remaining connections", "error", err)
+		cancelRequests()
+		if err := srv.Close(); err != nil {
+			return fmt.Errorf("httpserver: close: %w", err)
+		}
 	}
 	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("httpserver: %w", err)

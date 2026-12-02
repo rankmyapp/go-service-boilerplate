@@ -6,9 +6,12 @@
 // x-asset-id on asset-scoped routes), stripping same-named headers sent by
 // the client.
 //
-// PRE-CONDITION: this is only safe when Kong is the only way to reach the
-// service. Apply the NetworkPolicy from the README so that only the Kong
-// namespace can open connections to the pod.
+// PRE-CONDITIONS (see README):
+//  1. Every Kong route that reaches the service must strip x-organization-id
+//     and x-asset-id sent by the client, including legacy (v1) host routes.
+//     Today only the SSO host plugin does it; a legacy route without a
+//     request-transformer lets any client pose as a v2 user of any org.
+//  2. Kong must be the only way to reach the pod (NetworkPolicy in README).
 package authv2
 
 import (
